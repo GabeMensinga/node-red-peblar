@@ -1,0 +1,101 @@
+<script type="text/javascript">
+  RED.nodes.registerType('peblar-charger', {
+    category: 'config',
+    defaults: {
+      name: { value: '' },
+      host: { value: '', required: true },
+      useTls: { value: false },
+      rejectUnauthorized: { value: true },
+      timeoutMs: { value: 5000, validate: RED.validators.number() },
+      maxCurrentMa: { value: 16000, validate: RED.validators.number() }
+    },
+    credentials: {
+      token: { type: 'password' }
+    },
+    label: function () {
+      return this.name || this.host || 'peblar'
+    },
+    oneditprepare: function () {
+      const node = this
+      $('#node-config-input-useTls').on('change', function () {
+        $('#peblar-tls-row').toggle($(this).is(':checked'))
+      }).trigger('change')
+
+      $('#peblar-test').on('click', function () {
+        const result = $('#peblar-test-result')
+        result.text('bezig…')
+        $.getJSON('peblar-charger/' + node.id + '/health', function (data) {
+          if (data.ok) {
+            result.css('color', '#4a9').text('verbonden — API ' + (data.health.ApiVersion || '?') +
+              ', modus ' + data.health.AccessMode)
+          } else {
+            result.css('color', '#a44').text('mislukt: ' + data.error)
+          }
+        }).fail(function () {
+          result.css('color', '#a44').text('kon de testaanroep niet doen')
+        })
+      })
+    }
+  })
+</script>
+
+<script type="text/html" data-template-name="peblar-charger">
+  <div class="form-row">
+    <label for="node-config-input-name"><i class="fa fa-tag"></i> Naam</label>
+    <input type="text" id="node-config-input-name" placeholder="Peblar">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-host"><i class="fa fa-globe"></i> Host</label>
+    <input type="text" id="node-config-input-host" placeholder="192.168.1.50">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-token"><i class="fa fa-key"></i> Token</label>
+    <input type="password" id="node-config-input-token" placeholder="64 tekens, of ${PEBLAR_TOKEN}">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-maxCurrentMa"><i class="fa fa-bolt"></i> Max. stroom</label>
+    <input type="number" id="node-config-input-maxCurrentMa" step="500"> mA per fase
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-timeoutMs"><i class="fa fa-clock-o"></i> Time-out</label>
+    <input type="number" id="node-config-input-timeoutMs" step="500"> ms
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-useTls" style="width:auto">
+      <input type="checkbox" id="node-config-input-useTls" style="width:auto;vertical-align:top"> HTTPS gebruiken
+    </label>
+  </div>
+  <div class="form-row" id="peblar-tls-row">
+    <label for="node-config-input-rejectUnauthorized" style="width:auto">
+      <input type="checkbox" id="node-config-input-rejectUnauthorized" style="width:auto;vertical-align:top">
+      Certificaat controleren
+    </label>
+  </div>
+  <div class="form-row">
+    <button type="button" class="red-ui-button" id="peblar-test">Verbinding testen</button>
+    <span id="peblar-test-result" style="margin-left:8px"></span>
+  </div>
+</script>
+
+<script type="text/html" data-help-name="peblar-charger">
+  <p>De verbinding met één Peblar-laadpaal. Alle <code>peblar</code>-nodes die hiernaar
+  verwijzen delen deze verbinding, zodat de snelheidsbegrenzing van de paal
+  (5 verzoeken/s voor alle clients samen) over de hele flow klopt.</p>
+
+  <h3>Instellingen</h3>
+  <dl class="message-properties">
+    <dt>Host</dt><dd>IP of hostnaam, eventueel met poort. Zonder <code>http://</code>.</dd>
+    <dt>Token</dt><dd>Het token van 64 tekens uit <em>Geavanceerde instellingen</em> in de
+      webinterface van de paal. Vul je <code>${PEBLAR_TOKEN}</code> in, dan wordt die
+      omgevingsvariabele gelezen en staat het token niet in de flow.</dd>
+    <dt>Max. stroom</dt><dd>De bovengrens van je eigen installatie, in mA per fase
+      (11 kW = 16000, 22 kW = 32000). Elke schrijfactie wordt hierop afgekapt.</dd>
+    <dt>HTTPS</dt><dd>Standaard uit: de officiële voorbeelden van Peblar gebruiken
+      <code>http://</code>. Zet dit alleen aan als je geverifieerd hebt dat jouw paal
+      TLS aanbiedt.</dd>
+  </dl>
+
+  <h3>Vooraf</h3>
+  <p>De lokale REST API moet in de webinterface van de paal aangezet zijn, en op
+  <em>ReadWrite</em> staan als je wilt schrijven. Firmware 1.6 of nieuwer.</p>
+</script>

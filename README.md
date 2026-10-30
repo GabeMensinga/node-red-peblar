@@ -1,0 +1,88 @@
+# node-red-contrib-peblar
+
+Node-RED-nodes voor de **lokale REST API** van een Peblar-laadpaal: status lezen en
+laadstroom schrijven, met de grenzen die Peblar zelf voorschrijft ertussen.
+
+Geen runtime-dependencies — alleen Node's eigen `http`/`https`. Dat is met opzet: zo is
+installeren op een Victron Cerbo GX een map kopiëren en herstarten, zonder npm op
+Venus OS.
+
+## Nodes
+
+| Node | Doet |
+| --- | --- |
+| `peblar-charger` | config: host, token, TLS, time-out, max. stroom. Deelt één verbinding (en dus één snelheidsbegrenzer) met alle nodes. |
+| `peblar lezen` | `/evinterface` + `/meter` genormaliseerd, of een ruw endpoint. Op een bericht en/of op een interval. |
+| `peblar schrijven` | laadstroom of `Force1Phase`, met afkappen, schrijfdrempel, pauzelimiet, dry-run en fail-safe. |
+
+## Vooraf, op de paal
+
+1. Webinterface → **Geavanceerde instellingen** → lokale REST API **aanzetten**.
+2. Zet hem op **ReadWrite** (anders geeft elke schrijfactie 403).
+3. Kopieer het **token** van 64 tekens.
+
+Firmware 1.6 of nieuwer. De API zit op `http://<ip>/api/wlac/v1/`.
+
+## Installeren
+
+Op een gewone Node-RED:
+
+```sh
+cd ~/.node-red
+npm install /pad/naar/node-red-peblar
+```
+
+Op een Cerbo GX (Venus OS), zonder npm:
+
+```sh
+scp -r node-red-peblar root@<cerbo>:/data/home/nodered/.node-red/node_modules/node-red-contrib-peblar
+ssh root@<cerbo> 'svc -t /service/node-red-venus'
+```
+
+Daarna staan de nodes onder **Peblar** in het palet.
+
+## Token buiten de flow houden
+
+Vul in het tokenveld `${PEBLAR_TOKEN}` in; de node leest dan die omgevingsvariabele.
+Op Venus OS zet je die in het servicescript van Node-RED. Vul je het token gewoon in,
+dan bewaart Node-RED het versleuteld in `flows_cred.json` — niet in de flow-export.
+
+## Veiligheidsgrenzen in de schrijf-node
+
+Allemaal instelbaar, met deze standaarden:
+
+- **Dry-run staat aan.** De node rekent alles door en schrijft niets. Zet dit uit als de
+  debug-uitvoer klopt.
+- **Afkappen** op de max. stroom van de installatie (11 kW = 16000 mA/fase), altijd.
+- **Onder 6000 mA** pauzeert de paal toch — de node maakt daar expliciet 0 mA van in
+  plaats van stil op te hogen, want ophogen zou juist stroom gaan trekken.
+- **Schrijfdrempel 500 mA**: kleinere verschillen gaan niet naar de paal. Een overgang
+  van of naar pauze telt altijd als groot genoeg.
+- **Hooguit 3 pauzes per 10 minuten** (rollend venster). Staat letterlijk zo in de
+  Peblar-spec, om de relais in paal én auto te sparen. De vierde wordt geweigerd, met
+  `retryAfterS` in de uitvoer.
+- **Fail-safe**: komt er X seconden geen setpoint binnen, dan valt de node terug op een
+  veilige waarde en stuurt een bericht met `topic: "failsafe"`. Standaard uit; zet dit
+  aan zodra er een regelaar boven zit.
+- **Snelheidsbegrenzing**: de client houdt zich aan 5 verzoeken/s (piek 10) en probeert
+  een 429 één keer opnieuw.
+
+## Voorbeeld
+
+Import → Examples → node-red-contrib-peblar → **peblar-basis**: status elke 10 seconden,
+drie knoppen (max / 10 A / pauze) naar een schrijf-node in dry-run, plus een catch-node.
+
+## Testen
+
+```sh
+npm test
+```
+
+26 tests tegen een nep-Peblar op localhost; er is geen laadpaal nodig.
+
+## Bronnen
+
+- `peblar-openapi.yaml` v1.0 (Peblar — Prodrive Technologies), developer.peblar.com.
+- Geverifieerd tegen een 11 kW / 3-fase Peblar: het pad is `/evinterface` (niet
+  `/ev/interface`), de header is `Authorization: <token>` **zonder** `Bearer`, en de
+  spec toont `http://` — daarom staat TLS standaard uit.
