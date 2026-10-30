@@ -41,6 +41,34 @@ ssh root@<cerbo> 'svc -t /service/node-red-venus'
 
 Daarna staan de nodes onder **Peblar** in het palet.
 
+## Bijwerken
+
+Node-RED laadt de code van een node **alleen bij het opstarten**. Op *Deploy* klikken
+ververst je flows, niet deze nodes — na een codewijziging is een herstart nodig.
+
+Vanaf de Mac in een keer, inclusief tests vooraf:
+
+```sh
+npm run deploy                       # host uit $CERBO_HOST, anders root@venus.local
+npm run deploy -- root@192.168.88.10 # of expliciet
+NO_RESTART=1 npm run deploy          # alleen kopieren, zelf herstarten
+```
+
+Het script draait eerst `npm test` en kopieert niets als die falen. Flows en
+instellingen blijven staan; alleen de nodes worden vervangen.
+
+### Versienummer ophogen
+
+```sh
+npm version patch   # 0.1.0 -> 0.1.1, maakt meteen een git-commit en -tag
+npm version minor   # nieuwe mogelijkheid erbij
+npm version major   # iets werkt anders dan eerst
+```
+
+Het nummer komt uit `package.json`. In Node-RED zie je het terug onder
+**Menu → Manage palette → Nodes**; handig om te controleren of de nieuwe versie
+echt geladen is na een herstart.
+
 ## Token buiten de flow houden
 
 Vul in het tokenveld `${PEBLAR_TOKEN}` in; de node leest dan die omgevingsvariabele.
