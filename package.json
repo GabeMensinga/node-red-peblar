@@ -12,13 +12,14 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=14"
+    "node": ">=18"
   },
   "scripts": {
     "test": "node --test test/*.test.js",
     "deploy": "deploy/sync.sh"
   },
   "node-red": {
+    "version": ">=3.0.0",
     "nodes": {
       "peblar-charger": "nodes/peblar-charger.js",
       "peblar-read": "nodes/peblar-read.js",
