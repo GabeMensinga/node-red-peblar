@@ -57,6 +57,25 @@ NO_RESTART=1 npm run deploy          # alleen kopieren, zelf herstarten
 Het script draait eerst `npm test` en kopieert niets als die falen. Flows en
 instellingen blijven staan; alleen de nodes worden vervangen.
 
+### Of: de Cerbo haalt het zelf van GitHub
+
+`deploy/install-from-github.sh` draait **op** de Cerbo en haalt een tag of branch als
+tarball op. Geen git en geen npm nodig op Venus OS; de nieuwe versie wordt ernaast
+uitgepakt en pas omgewisseld als dat gelukt is.
+
+```sh
+./install-from-github.sh            # laatste op main
+./install-from-github.sh v0.2.0     # een tag
+GITHUB_TOKEN=ghp_... ./install-from-github.sh   # als de repo prive is
+```
+
+Dit staat klaar voor later: er is nog geen repo op GitHub, dus pas bruikbaar zodra die
+er is (zet dan `PEBLAR_REPO=<gebruiker>/<repo>` als de naam afwijkt).
+
+Andersom — een GitHub Action die naar de Cerbo pusht — werkt niet zonder tunnel: het
+toestel zit achter NAT en is niet van buiten bereikbaar. Ophalen vanaf het toestel is
+daarom niet alleen makkelijker maar ook veiliger.
+
 ### Versienummer ophogen
 
 ```sh
