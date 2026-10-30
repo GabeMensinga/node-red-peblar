@@ -1,0 +1,78 @@
+<script type="text/javascript">
+  RED.nodes.registerType('peblar-read', {
+    category: 'Peblar',
+    color: '#8ec5e8',
+    defaults: {
+      name: { value: '' },
+      charger: { value: '', type: 'peblar-charger', required: true },
+      resource: { value: 'state' },
+      intervalS: { value: 0, validate: RED.validators.number() }
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: 'font-awesome/fa-plug',
+    label: function () {
+      return this.name || 'peblar ' + (this.resource || 'state')
+    },
+    paletteLabel: 'peblar lezen'
+  })
+</script>
+
+<script type="text/html" data-template-name="peblar-read">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Naam</label>
+    <input type="text" id="node-input-name" placeholder="status lezen">
+  </div>
+  <div class="form-row">
+    <label for="node-input-charger"><i class="fa fa-plug"></i> Laadpaal</label>
+    <input type="text" id="node-input-charger">
+  </div>
+  <div class="form-row">
+    <label for="node-input-resource"><i class="fa fa-list"></i> Lezen</label>
+    <select id="node-input-resource">
+      <option value="state">status (evinterface + meter, genormaliseerd)</option>
+      <option value="evinterface">evinterface (ruw)</option>
+      <option value="meter">meter (ruw)</option>
+      <option value="system">system (ruw)</option>
+      <option value="health">health (zonder token)</option>
+    </select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-intervalS"><i class="fa fa-repeat"></i> Elke</label>
+    <input type="number" id="node-input-intervalS" min="0" step="1" style="width:80px"> seconden
+    <span style="color:#999">(0 = alleen op een bericht)</span>
+  </div>
+</script>
+
+<script type="text/html" data-help-name="peblar-read">
+  <p>Leest de Peblar-laadpaal: op elk binnenkomend bericht, en als je een interval
+  instelt ook uit zichzelf.</p>
+
+  <h3>Uitvoer bij <code>status</code></h3>
+  <dl class="message-properties">
+    <dt>payload.cpState <span class="property-type">string</span></dt>
+    <dd><code>State A</code> t/m <code>State F</code>. Open lijst: een onbekende waarde
+      is geen fout, hij wordt doorgegeven met een waarschuwing.</dd>
+    <dt>payload.connected / charging / fault <span class="property-type">boolean</span></dt>
+    <dd>Afgeleid van <code>cpState</code>: auto aan de kabel, laadt echt, of storing.</dd>
+    <dt>payload.currentLimitMa <span class="property-type">number</span></dt>
+    <dd>De limiet die via déze API is gezet, in mA per fase.</dd>
+    <dt>payload.currentLimitActualMa <span class="property-type">number</span></dt>
+    <dd>Wat er werkelijk naar de auto gaat: de laagste van álle begrenzers.</dd>
+    <dt>payload.currentLimitSource <span class="property-type">string</span></dt>
+    <dd>Welke begrenzer dat is. <code>Local REST API</code> betekent dat wij het zijn;
+      <code>payload.limitedByUs</code> zegt hetzelfde als boolean.</dd>
+    <dt>payload.powerW, powerPhasesW, currentPhasesMa, voltagePhasesV</dt>
+    <dd>Uit de ingebouwde meter. Fase 2 en 3 zijn <code>null</code> bij een
+      eenfase-aansluiting.</dd>
+    <dt>payload.energySessionWh / energyTotalWh <span class="property-type">number</span></dt>
+    <dd>Deze sessie en de meterstand.</dd>
+    <dt>payload.raw <span class="property-type">object</span></dt>
+    <dd>De onbewerkte responses, voor als je een veld nodig hebt dat hier niet staat.</dd>
+  </dl>
+
+  <h3>Let op</h3>
+  <p>Elke <code>status</code>-lezing kost twee verzoeken (evinterface + meter). De paal
+  staat 5 verzoeken per seconde toe, gedeeld met alles wat er verder mee praat; een
+  interval van een paar seconden is ruim voldoende.</p>
+</script>

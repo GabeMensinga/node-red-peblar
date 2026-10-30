@@ -1,0 +1,26 @@
+{
+  "name": "node-red-contrib-peblar",
+  "version": "0.1.0",
+  "description": "Node-RED-nodes voor de lokale REST API van een Peblar-laadpaal: lezen en schrijven, met de veiligheidsgrenzen uit de Peblar-spec.",
+  "keywords": ["node-red", "peblar", "ev", "charger", "laadpaal", "victron"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=14"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "node-red": {
+    "nodes": {
+      "peblar-charger": "nodes/peblar-charger.js",
+      "peblar-read": "nodes/peblar-read.js",
+      "peblar-write": "nodes/peblar-write.js"
+    }
+  },
+  "files": [
+    "lib/",
+    "nodes/",
+    "examples/",
+    "README.md"
+  ]
+}
