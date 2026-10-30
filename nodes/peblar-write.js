@@ -199,14 +199,25 @@ module.exports = function (RED) {
         return
       }
 
-      const steps = []
-      if (request.currentMa !== undefined) steps.push(() => applyCurrent(request.currentMa))
-      if (request.force1Phase !== undefined) steps.push(() => applyForce1Phase(request.force1Phase))
+      const writesCurrent = request.currentMa !== undefined
+      const writesPhase = request.force1Phase !== undefined
 
-      steps
-        .reduce((chain, step) => chain.then(reports => step().then(r => reports.concat(r))), Promise.resolve([]))
-        .then(reports => {
-          const report = reports.length === 1 ? reports[0] : Object.assign({}, reports[0], reports[1])
+      Promise.resolve()
+        .then(() => (writesCurrent ? applyCurrent(request.currentMa) : null))
+        .then(currentReport => {
+          if (!writesPhase) return currentReport
+          return applyForce1Phase(request.force1Phase).then(phaseReport => {
+            if (!currentReport) return phaseReport
+            // Beide verslagen samenvoegen zonder velden van de laadstroom te overschrijven:
+            // die is het belangrijkst om terug te kunnen lezen.
+            return Object.assign({}, currentReport, {
+              force1Phase: phaseReport.force1Phase,
+              force1PhaseWritten: phaseReport.written,
+              force1PhaseReason: phaseReport.reason
+            })
+          })
+        })
+        .then(report => {
           showStatus(report)
           if (request.currentMa !== undefined) failSafe.kick()
           send(Object.assign({}, msg, { payload: report }))
