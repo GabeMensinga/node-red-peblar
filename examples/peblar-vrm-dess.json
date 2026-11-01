@@ -87,7 +87,7 @@
     "g": "grp_virtueel",
     "name": "Peblar EV-lader",
     "device": "evcs",
-    "outputs": 2,
+    "outputs": 3,
     "default_values": true,
     "enable_s2support": true,
     "s2_measurement_type": "3_PHASE_SYMMETRIC",
@@ -100,6 +100,7 @@
     "x": 360,
     "y": 160,
     "wires": [
+      [],
       [
         "lk_out_ev_control",
         "dbg_ev_control"

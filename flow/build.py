@@ -146,12 +146,15 @@ nodes.append({
 nodes += [
     link_in("lk_in_metingen", "metingen", 130, 160, G1, ["lk_out_metingen"], [["virtual_evcs"]]),
     {"id": "virtual_evcs", "type": "victron-virtual", "z": TAB, "g": G1,
-     "name": "Peblar EV-lader", "device": "evcs", "outputs": 2,
+     "name": "Peblar EV-lader", "device": "evcs", "outputs": 3,
      "default_values": True, "enable_s2support": True,
      "s2_measurement_type": "3_PHASE_SYMMETRIC",
      "evcs_position": 0, "evcs_nrofphases": FASES, "evcs_phasesetting": 1,
      "evcs_auto_energy": False, "evcs_charging_control": True, "evcs_auto_session": True,
-     "x": 360, "y": 160, "wires": [["lk_out_ev_control", "dbg_ev_control"], ["s2_rm", "dbg_s2_comm"]]},
+     # Uitgang 1 = doorgeefluik van de invoer (ongebruikt), 2 = laadbediening vanuit VRM,
+     # 3 = S2. Die volgorde ligt vast in evcs.js: met laadbediening aan komt S2 op index 2,
+     # en de node MOET drie uitgangen hebben, anders wordt S2 stilletjes niet ingeschakeld.
+     "x": 360, "y": 160, "wires": [[], ["lk_out_ev_control", "dbg_ev_control"], ["s2_rm", "dbg_s2_comm"]]},
     link_out("lk_out_ev_control", "EV: control", 650, 120, G1, ["lk_in_ev_control"]),
     debug_node("dbg_ev_control", "EV: control", 870, 120, G1, status="payload"),
     debug_node("dbg_s2_comm", "S2: communication", 890, 200, G1, status="payload.command", aan=False),
