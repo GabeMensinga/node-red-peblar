@@ -40,5 +40,8 @@ node.status({
   text: aan ? 'laad nu AAN (lader ' + instance + ')' : 'laad nu uit'
 })
 
-// De instelling is een string, geen object.
-return { payload: JSON.stringify(vlaggen) }
+// Tussen enkele aanhalingstekens, want de exec-node plakt dit achter het commando
+// en de shell zou de dubbele aanhalingstekens van de JSON anders opeten: dan komt
+// {100:1} aan in plaats van {"100": 1}, en dat is geen geldige JSON voor DESS.
+// In de JSON zelf komen geen enkele aanhalingstekens voor, dus dit is veilig.
+return { payload: "'" + JSON.stringify(vlaggen) + "'" }
