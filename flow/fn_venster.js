@@ -28,6 +28,10 @@ const MODE_AUTO = 1
 const MODE_INGEPLAND = 2
 
 const cfg = Object.assign({}, STANDAARD, flow.get('venster') || {})
+// Tweede uitgang: de keuze wegschrijven. Flowcontext leeft alleen in geheugen, dus
+// zonder dit staat na een herstart van Node-RED weer het standaardblok ingesteld,
+// terwijl de schakelaar in VRM nog jouw keuze toont.
+let bewaren = false
 const p = msg.payload
 const topic = String(msg.topic || '').toLowerCase()
 
@@ -71,6 +75,7 @@ if (!isTik) {
   // Bij een nieuwe instelling meteen opnieuw beslissen in plaats van tot de volgende
   // tik wachten: je drukt op een knop omdat je nu iets wilt.
   flow.set('vensterBinnen', null)
+  bewaren = true
 }
 
 // --- 2. Beslissen ----------------------------------------------------------------------
@@ -87,12 +92,12 @@ if (mode !== null && mode !== MODE_INGEPLAND) {
     shape: 'ring',
     text: mode === MODE_AUTO ? 'Automatisch: energiemanager stuurt' : 'Handmatig: jij stuurt'
   })
-  return null
+  return [null, bewaren ? { payload: cfg } : null]
 }
 
 if (mode === null && !cfg.actief) {
   node.status({ fill: 'grey', shape: 'ring', text: 'uit' })
-  return null
+  return [null, bewaren ? { payload: cfg } : null]
 }
 
 function minuten (hhmm) {
@@ -105,7 +110,7 @@ const tot = minuten(cfg.tot)
 if (van === null || tot === null) {
   node.warn('venster heeft een onbegrepen tijd: ' + cfg.van + ' - ' + cfg.tot)
   node.status({ fill: 'red', shape: 'ring', text: 'ongeldige tijd' })
-  return null
+  return [null, bewaren ? { payload: cfg } : null]
 }
 
 const nu = new Date()
@@ -133,9 +138,10 @@ node.status({
   text: (binnen ? 'binnen blok, ' + cfg.stroomA + ' A' : 'buiten blok, pauze') +
     ' (' + cfg.van + '-' + cfg.tot + ')' + (wijktAf ? ' · corrigeert' : '')
 })
-if (vorig === binnen && !wijktAf) return null
+const opslaan = bewaren ? { payload: cfg } : null
+if (vorig === binnen && !wijktAf) return [null, opslaan]
 
-return {
-  topic: 'venster',
-  payload: binnen ? { currentA: cfg.stroomA } : { pause: true }
-}
+return [
+  { topic: 'venster', payload: binnen ? { currentA: cfg.stroomA } : { pause: true } },
+  opslaan
+]

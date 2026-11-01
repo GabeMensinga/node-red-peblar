@@ -37,6 +37,9 @@ echo "- kopieren"
 ( cd "$HERE" && tar czf - lib nodes examples package.json README.md ) \
   | ssh $SSH_OPTS "$HOST" "mkdir -p $SRC && tar xzf - -C $SRC && chown -R nodered:nodered $SRC"
 
+echo "- map voor bewaarde keuzes"
+ssh $SSH_OPTS "$HOST" "mkdir -p /data/peblar-state && chown nodered:nodered /data/peblar-state"
+
 echo "- koppelen aan Node-RED"
 ssh $SSH_OPTS "$HOST" "
   cd $NODERED || exit 1

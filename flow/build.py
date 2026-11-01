@@ -19,6 +19,7 @@ MAX_STROOM_MA = 16000          # 11 kW Peblar: 16 A per fase
 MIN_STROOM_A = 6               # ondergrens van de laadstandaard
 FASES = 3
 FASESPANNING_V = 230           # moet overeenkomen met fn_modus_naar_peblar.js
+VENSTER_BESTAND = "/data/peblar-state/venster.json"  # map wordt door deploy/sync.sh gemaakt
 
 MODE_STANDBY = "7c3f0a20-0000-4000-8000-000000000001"
 MODE_LADEN = "7c3f0a20-0000-4000-8000-000000000002"
@@ -251,8 +252,9 @@ nodes.append({
     "style": {"label": True}, "nodes": [
         "cmt_venster", "sw_venster", "inj_v0", "inj_v1", "inj_v2",
         "inj_venster_uit", "inj_minuut", "fn_venster", "dbg_venster",
+        "json_venster", "file_venster", "inj_herstel", "file_lezen", "json_herstel",
     ],
-    "x": 54, "y": 1099, "w": 1092, "h": 382,
+    "x": 54, "y": 1099, "w": 1092, "h": 442,
 })
 
 nodes += [
@@ -297,9 +299,28 @@ nodes += [
      "topic": "tik", "payload": "", "payloadType": "date",
      "x": 220, "y": 1440, "wires": [["fn_venster"]]},
 
-    function_node("fn_venster", "Venster -> Peblar", "venster", 520, 1310, 1,
-                  [["peblar_write", "dbg_venster"]], G4),
+    function_node("fn_venster", "Venster -> Peblar", "venster", 520, 1310, 2,
+                  [["peblar_write", "dbg_venster"], ["json_venster"]], G4),
     debug_node("dbg_venster", "venster", 790, 1380, G4, status="payload"),
+
+    # De keuze overleeft zo een herstart van Node-RED: flowcontext staat alleen in
+    # geheugen, en de schakelaar in VRM zou daarna iets anders tonen dan de flow doet.
+    {"id": "json_venster", "type": "json", "z": TAB, "g": G4, "name": "",
+     "action": "str", "property": "payload", "x": 790, "y": 1440, "wires": [["file_venster"]]},
+    {"id": "file_venster", "type": "file", "z": TAB, "g": G4, "name": "keuze bewaren",
+     "filename": VENSTER_BESTAND, "filenameType": "str", "appendNewline": True,
+     "createDir": True, "overwriteFile": "true", "encoding": "none",
+     "x": 950, "y": 1440, "wires": [[]]},
+    {"id": "inj_herstel", "type": "inject", "z": TAB, "g": G4, "name": "keuze terughalen",
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": True, "onceDelay": "8",
+     "topic": "", "payload": "", "payloadType": "date",
+     "x": 220, "y": 1170, "wires": [["file_lezen"]]},
+    {"id": "file_lezen", "type": "file in", "z": TAB, "g": G4, "name": "bewaarde keuze",
+     "filename": VENSTER_BESTAND, "filenameType": "str", "format": "utf8",
+     "chunk": False, "sendError": False, "encoding": "none", "allProps": False,
+     "x": 440, "y": 1170, "wires": [["json_herstel"]]},
+    {"id": "json_herstel", "type": "json", "z": TAB, "g": G4, "name": "",
+     "action": "obj", "property": "payload", "x": 640, "y": 1170, "wires": [["fn_venster"]]},
 ]
 
 UIT.parent.mkdir(parents=True, exist_ok=True)
