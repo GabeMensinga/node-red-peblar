@@ -35,12 +35,19 @@ def fn(naam: str) -> str:
     return tekst.replace("__MODE_STANDBY__", MODE_STANDBY).replace("__MODE_LADEN__", MODE_LADEN)
 
 
-def vermogensbereik(min_w: int, max_w: int) -> list:
-    """Hetzelfde bereik op alle drie de fasen: de Peblar laadt symmetrisch."""
-    return [
-        {"commodity_quantity": f"ELECTRIC.POWER.L{n}", "start_of_range": min_w, "end_of_range": max_w}
-        for n in (1, 2, 3)
-    ]
+def vermogensbereik(min_w_per_fase: int, max_w_per_fase: int) -> list:
+    """Totaalvermogen als symmetrische driefasegrootheid.
+
+    Moet dezelfde grootheid zijn als de meting die de virtuele lader stuurt
+    (ELECTRIC.POWER.3_PHASE_SYMMETRIC); een beschrijving met andere grootheden dan
+    de manager zegt te leveren mag een CEM weigeren. De getallen blijven gelijk:
+    drie fasen opgeteld is wat de CEM toch al van de losse bereiken maakte.
+    """
+    return [{
+        "commodity_quantity": "ELECTRIC.POWER.3_PHASE_SYMMETRIC",
+        "start_of_range": min_w_per_fase * FASES,
+        "end_of_range": max_w_per_fase * FASES,
+    }]
 
 
 SYSTEEMBESCHRIJVING = {
