@@ -1,44 +1,46 @@
 // Handbediening vanuit VRM -> Peblar.
 //
-// De virtuele EVCS geeft op zijn eerste uitgang door wat VRM of de Remote Console
-// aan de lader vraagt: starten/stoppen en een laadstroom. Dat vertalen we naar wat
-// de peblar-write-node verwacht.
+// De virtuele lader geeft op zijn eerste uitgang door wat VRM, de Remote Console of
+// het schermpje aan de lader vraagt. Vorm: { topic: '/SetCurrent', payload: 16 }.
+// Alleen echte wijzigingen van buitenaf komen hier langs - wat onze eigen metingen
+// terugschrijven wordt als 'local' herkend en niet doorgestuurd.
 //
-// Dit is het pad voor als JIJ aan de knop draait. Dynamic ESS loopt via de
-// S2-instructies, een eigen functienode verderop.
+// Schrijfbare paden: Mode, StartStop, AutoStart, EnableDisplay, SetCurrent,
+// MinCurrent, MaxCurrent. Wij doen iets met de eerste drie; de rest negeren we.
 
-const p = msg.payload
+const MODE_HANDMATIG = 0
+const MODE_AUTO = 1
+const MODE_INGEPLAND = 2
 
-// De Virtual Device-node meldt een wijziging als { path, value } of als een object
-// met de paden erin. Beide vormen afvangen, zodat dit blijft werken als de node
-// van vorm verandert.
-function lees (naam) {
-  if (!p || typeof p !== 'object') return undefined
-  if (p.path !== undefined) return String(p.path).endsWith(naam) ? p.value : undefined
-  if (p[naam] !== undefined) return p[naam]
-  if (p['/' + naam] !== undefined) return p['/' + naam]
-  return undefined
+const pad = String(msg.topic || '').replace(/^\//, '')
+const waarde = msg.payload
+
+// De laatst bekende stand onthouden: een los SetCurrent-bericht zegt niets over
+// start/stop, en andersom.
+const stand = context.get('stand') || { mode: MODE_HANDMATIG, startStop: 0, setCurrent: 6 }
+
+switch (pad) {
+  case 'Mode': stand.mode = Number(waarde); break
+  case 'StartStop': stand.startStop = Number(waarde); break
+  case 'SetCurrent': stand.setCurrent = Number(waarde); break
+  default: return null // AutoStart, EnableDisplay, Min/MaxCurrent: niets mee te doen
+}
+context.set('stand', stand)
+
+// Staat de lader in Auto, dan stuurt Dynamic ESS via de S2-instructies. Dan houden
+// we ons hier stil: twee bronnen die om de beurt een andere stroom schrijven levert
+// een paal op die blijft schakelen.
+if (stand.mode === MODE_AUTO) {
+  node.status({ fill: 'grey', shape: 'ring', text: 'Auto: DESS stuurt' })
+  return null
 }
 
-const startStop = lees('StartStop')
-const setCurrent = lees('SetCurrent')
+const label = stand.mode === MODE_INGEPLAND ? 'ingepland' : 'handmatig'
 
-if (startStop === undefined && setCurrent === undefined) return null // niets voor ons
-
-// Stoppen wint van een stroomwaarde: staat StartStop op 0, dan pauzeren we,
-// ongeacht welke stroom er verder is doorgegeven.
-if (startStop !== undefined && Number(startStop) === 0) {
-  node.status({ fill: 'blue', shape: 'ring', text: 'handbediening: pauze' })
+if (stand.startStop === 0) {
+  node.status({ fill: 'blue', shape: 'ring', text: label + ': pauze' })
   return { topic: 'handbediening', payload: { pause: true } }
 }
 
-if (setCurrent !== undefined) {
-  const ampere = Number(setCurrent)
-  node.status({ fill: 'blue', shape: 'dot', text: 'handbediening: ' + ampere + ' A' })
-  return { topic: 'handbediening', payload: { currentA: ampere } }
-}
-
-// StartStop = 1 zonder stroomwaarde: laat de paal op zijn huidige limiet lopen,
-// maar zorg dat hij in elk geval niet meer gepauzeerd staat.
-node.status({ fill: 'blue', shape: 'dot', text: 'handbediening: start' })
-return { topic: 'handbediening', payload: { currentA: 6 } }
+node.status({ fill: 'blue', shape: 'dot', text: label + ': ' + stand.setCurrent + ' A' })
+return { topic: 'handbediening', payload: { currentA: stand.setCurrent } }
