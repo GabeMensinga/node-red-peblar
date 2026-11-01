@@ -120,22 +120,23 @@ nodes.append({
     "info": (
         "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\n"
         "Drie blokken:\n"
-        "1. Virtuele lader - wat VRM en DESS zien, plus de S2-resourcemanager.\n"
+        "1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n"
         "2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n"
-        "3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n\n"
+        "3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n"
+        "4. Gepland laden - binnen een gekozen tijdsblok laden.\n\n"
         "VOORDAT JE DIT AANZET:\n"
         "- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n"
         "  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n"
         "- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n"
-        "  Zet dat pas uit als de debug-uitvoer klopt EN de Pi-service niet meer naar\n"
-        "  dezelfde paal schrijft - nooit twee schrijvers tegelijk.\n"
+        "  Zet dat pas uit als de debug-uitvoer klopt en niets anders meer naar dezelfde\n"
+        "  paal schrijft - nooit twee schrijvers tegelijk.\n"
         "\n"
         "AANPASSEN VOOR JOUW INSTALLATIE:\n"
         "- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n"
         "  systemen hetzelfde id gebruiken; genereer een eigen UUID.\n"
         "- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n"
         "  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n"
-        "- de drie laadvensters en de naam van de schakelaar in de venstergroep.\n"
+        "- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n"
     ),
 })
 
@@ -227,15 +228,14 @@ nodes += [
     debug_node("dbg_fout", "fout", 800, 1000, G3, veld="error"),
 ]
 
-# --- groep 4: laadvenster -------------------------------------------------------------
-# Zelfvoorzienend: de virtuele schakelaar zit hier, niet meer in een aparte tab. De
-# opties en hun volgorde zijn overgenomen uit de oude tab "Peblar venster", zodat de
-# schakelaar in VRM hetzelfde heet en dezelfde keuzes toont.
+# --- groep 4: gepland laden -----------------------------------------------------------
+# Zelfvoorzienend: de virtuele schakelaar hoort bij deze groep, zodat het tijdsblok ook
+# vanuit VRM en de Remote Console te kiezen is.
 G4 = "grp_venster"
 VENSTERS = ["23:00-07:00", "00:00-06:00", "22:00-06:00"]
 
 nodes.append({
-    "id": G4, "type": "group", "z": TAB, "name": "Laadvenster (tijdelijk, tot DESS stuurt)",
+    "id": G4, "type": "group", "z": TAB, "name": "Gepland laden",
     "style": {"label": True}, "nodes": [
         "cmt_venster", "sw_venster", "inj_v0", "inj_v1", "inj_v2",
         "inj_venster_uit", "inj_minuut", "fn_venster", "dbg_venster",
@@ -245,15 +245,15 @@ nodes.append({
 
 nodes += [
     {"id": "cmt_venster", "type": "comment", "z": TAB, "g": G4,
-     "name": "Vervangt de oude tab 'Peblar venster' - zet die uit",
+     "name": "Kies een tijdsblok om binnen te laden",
      "info": (
-         "De schakelaar hieronder is dezelfde als die in de oude tab stond: hij verschijnt\n"
-         "in VRM en op de Remote Console onder 'Autolader' als 'EV-laden Tijdsblok'.\n\n"
-         "LET OP: laat die oude tab niet tegelijk aan staan. Twee virtuele schakelaars met\n"
-         "dezelfde naam geven twee apparaten op D-Bus.\n\n"
-         "Kiezen van een blok zet het venster aan; 'venster uit' schakelt het weer uit.\n"
-         "Binnen het venster laadt hij op de ingestelde stroom (standaard 16 A), erbuiten\n"
-         "pauzeert hij. Staat de lader in VRM op Auto, dan zwijgt het venster: dan stuurt DESS."
+         "De schakelaar hieronder verschijnt in VRM en op de Remote Console, zodat je het\n"
+         "tijdsblok ook zonder Node-RED kunt kiezen.\n\n"
+         "Een blok kiezen zet gepland laden aan; 'niet gepland laden' zet het weer uit.\n"
+         "Binnen het blok laadt hij op de ingestelde stroom (standaard 16 A), erbuiten\n"
+         "pauzeert hij. De beslissing valt elke minuut opnieuw.\n\n"
+         "Staat de lader in VRM op Auto, dan doet dit blok niets: dan bepaalt de\n"
+         "energiemanager zelf wanneer er geladen wordt."
      ),
      "x": 330, "y": 1140, "wires": []},
 
@@ -276,7 +276,7 @@ nodes += [
     {"id": "inj_v2", "type": "inject", "z": TAB, "g": G4, "name": "Venster " + VENSTERS[2],
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
      "topic": "", "payload": "2", "payloadType": "num", "x": 220, "y": 1350, "wires": [["fn_venster"]]},
-    {"id": "inj_venster_uit", "type": "inject", "z": TAB, "g": G4, "name": "venster uit",
+    {"id": "inj_venster_uit", "type": "inject", "z": TAB, "g": G4, "name": "niet gepland laden",
      "props": [{"p": "payload"}, {"p": "topic", "vt": "str"}], "repeat": "", "crontab": "", "once": False,
      "topic": "venster", "payload": "{\"actief\":false}", "payloadType": "json",
      "x": 220, "y": 1400, "wires": [["fn_venster"]]},

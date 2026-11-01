@@ -1,17 +1,17 @@
-// Laadvenster: binnen het venster laden, erbuiten pauzeren.
+// Gepland laden: binnen het gekozen tijdsblok laden, erbuiten pauzeren.
 //
-// Tijdelijk bedoeld. Zodra Dynamic ESS jouw paal aanstuurt is dit overbodig en zelfs
-// tegenwerkend: DESS plant zelf de goedkoopste uren richting de 'klaar om'-tijd in VRM.
-// Daarom houdt deze node zich stil zodra de lader in VRM op Auto staat.
+// Staat de lader in VRM op Auto, dan houdt deze node zich stil. Dan bepaalt de
+// energiemanager (Dynamic ESS) zelf wanneer er geladen wordt, en zou een vast
+// tijdsblok daar tegenin werken. Op Handmatig of Ingepland stuurt dit blok.
 //
 // Invoer:
 //   - topic 'tik'          de inject van elke minuut: nu beslissen
-//   - een getal 0/1/2      een venster uit PRESETS (jouw schakelaar en knoppen)
+//   - een getal 0/1/2      een tijdsblok uit PRESETS (schakelaar of knop)
 //   - { actief: false }    venster uitzetten
 //   - { van, tot, stroomA} handmatig instellen
 
-// Dezelfde volgorde als de opties van de virtuele schakelaar 'EV Laden venster' en de
-// drie inject-knoppen in de tab 'Peblar venster'. Wijzig je ze daar, wijzig ze dan hier.
+// De tijdsblokken, in dezelfde volgorde als de opties van de virtuele schakelaar en
+// de knoppen hiernaast. Pas je ze aan, houd die drie dan gelijk.
 const PRESETS = [
   { van: '23:00', tot: '07:00' },
   { van: '00:00', tot: '06:00' },
@@ -72,7 +72,7 @@ if (!isTik) {
 // Staat de lader in VRM op Auto, dan stuurt DESS. De handbedieningsnode houdt die
 // stand bij; zolang we hem niet gezien hebben gaan we uit van handmatig.
 if (Number(flow.get('evMode')) === MODE_AUTO) {
-  node.status({ fill: 'grey', shape: 'ring', text: 'Auto: DESS stuurt, venster slaapt' })
+  node.status({ fill: 'grey', shape: 'ring', text: 'Auto: energiemanager stuurt' })
   return null
 }
 
