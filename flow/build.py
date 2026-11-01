@@ -224,8 +224,10 @@ nodes += [
      "minStartMa": MIN_STROOM_A * 1000, "maxPauses": 3, "pauseWindowMin": 10,
      "failSafeS": 1800, "failSafeMa": 0,
      "x": 650, "y": 890, "wires": [["fn_bevestiging"]]},
+    # Tweede uitgang gaat terug naar s2-ombc: ModeConfirmation, zodat de CEM weet dat
+    # zijn instructie echt is uitgevoerd in plaats van te blijven wachten.
     function_node("fn_bevestiging", "Bevestiging op terugkoppeling", "bevestiging",
-                  900, 890, 1, [["dbg_bevestiging"]], G3),
+                  900, 890, 2, [["dbg_bevestiging"], ["s2_ombc"]], G3),
     debug_node("dbg_bevestiging", "Bevestiging", 1000, 970, G3, status="payload.reden"),
     # Leest de modus van onze eigen virtuele lader. Service en pad moeten een keer
     # gekozen worden in de node: het device-instance verschilt per installatie en

@@ -19,7 +19,25 @@ node.status({
   text: (r.dryRun ? 'dry-run: ' : '') + (r.targetMa !== undefined ? r.targetMa + ' mA' : '') + (reden ? ' · ' + reden : '')
 })
 
-return {
+// Kwam deze schrijfactie uit een S2-instructie, dan hoort de CEM te horen dat de
+// modus nu echt actief is. Zonder die ModeConfirmation blijft hij wachten en denkt
+// hij dat zijn instructie niet is uitgevoerd.
+//
+// Alleen bevestigen als er echt iets gebeurd is: in dry-run hebben we niets gedaan,
+// en dan zou bevestigen een leugen zijn. Een schrijfactie die is overgeslagen omdat
+// de paal al op die waarde stond telt wel: de modus is dan immers actief.
+let bevestiging = null
+const openstaand = flow.get('s2Openstaand')
+if (msg.topic === 'dess' && openstaand && !r.dryRun && (uitgevoerd || /drempel/.test(reden))) {
+  bevestiging = {
+    topic: 'ModeConfirmation',
+    cemId: openstaand.cemId,
+    payload: { confirmedOperationModeId: openstaand.id }
+  }
+  flow.set('s2Openstaand', null)
+}
+
+return [{
   topic: 'bevestiging',
   payload: {
     uitgevoerd,
@@ -30,4 +48,4 @@ return {
     pauze: Boolean(r.pause),
     reden
   }
-}
+}, bevestiging]

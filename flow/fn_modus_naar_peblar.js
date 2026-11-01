@@ -21,11 +21,24 @@ const MAX_A = 16
 const MODE_STANDBY = '__MODE_STANDBY__'
 const MODE_LADEN = '__MODE_LADEN__'
 
+// De s2-ombc-node stuurt twee soorten berichten op deze uitgang:
+//   ModeInstruction - doe dit; payload { id, index, label, factor, commodityPower, values }
+//   ModeRequest     - welke modus kun je waarmaken; daar antwoorden we (nog) niet op
+// Alles wat geen instructie is laten we stil passeren: eerder gaf dat een
+// waarschuwing "onbegrepen S2-instructie: {}" bij elk verzoek.
+if (msg.topic && msg.topic !== 'ModeInstruction') {
+  node.status({ fill: 'grey', shape: 'ring', text: String(msg.topic) })
+  return null
+}
+
 const p = msg.payload || {}
 
-const modusId = String(p.operation_mode_id || p.operationModeId || p.mode_id || '')
-const label = String(p.diagnostic_label || p.operation_mode_label || p.label || '')
-const factorRuw = p.operation_mode_factor !== undefined ? p.operation_mode_factor : p.factor
+// De node vertaalt de S2-velden al naar korte namen. De lange namen blijven staan
+// als terugval, voor het geval een andere bron rechtstreeks een OMBCInstruction levert.
+const modusId = String(p.id || p.operation_mode_id || p.operationModeId || '')
+const label = String(p.label || p.diagnostic_label || p.operation_mode_label || '')
+const factorRuw = p.factor !== undefined ? p.factor
+  : (p.operation_mode_factor !== undefined ? p.operation_mode_factor : undefined)
 const vermogenPerFaseW = p.power_per_phase_w !== undefined ? p.power_per_phase_w : p.watts_per_phase
 
 let ampere
@@ -60,4 +73,8 @@ node.status({
 
 // Het verslag van de schrijf-node gaat terug naar de S2-kant als bevestiging:
 // daar staat in of er echt geschreven is en wat de paal ervan maakte.
+// Onthouden waar deze instructie vandaan kwam: de bevestigingsnode moet straks
+// ModeConfirmation terugsturen met dezelfde modus-id en dezelfde cemId.
+flow.set('s2Openstaand', { cemId: msg.cemId, id: modusId, label })
+
 return { topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }
