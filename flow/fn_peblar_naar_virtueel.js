@@ -69,5 +69,9 @@ node.status({
   text: velden['/Ac/Power'] + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']
 })
 
+// De vensternode vergelijkt zijn besluit met deze waarde: zo merkt hij het als
+// iets anders de paal ondertussen heeft aangezet.
+flow.set('peblarLimietMa', s.currentLimitMa)
+
 msg.payload = velden
 return msg

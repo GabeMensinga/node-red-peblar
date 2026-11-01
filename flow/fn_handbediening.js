@@ -29,15 +29,21 @@ context.set('stand', stand)
 // Delen met de vensternode: die moet zwijgen zodra VRM op Auto staat.
 flow.set('evMode', stand.mode)
 
-// Staat de lader in Auto, dan stuurt Dynamic ESS via de S2-instructies. Dan houden
-// we ons hier stil: twee bronnen die om de beurt een andere stroom schrijven levert
-// een paal op die blijft schakelen.
+// Elke modus heeft zijn eigen stuurder. Alleen in Handmatig zijn wij het.
+//   Automatisch    -> Dynamic ESS, via de S2-instructies
+//   Geplanned laden -> de vensternode
+// Twee bronnen die om de beurt een andere stroom schrijven levert een paal op die
+// blijft schakelen, dus hier stoppen zodra we niet aan de beurt zijn.
 if (stand.mode === MODE_AUTO) {
-  node.status({ fill: 'grey', shape: 'ring', text: 'Auto: DESS stuurt' })
+  node.status({ fill: 'grey', shape: 'ring', text: 'Automatisch: energiemanager stuurt' })
+  return null
+}
+if (stand.mode === MODE_INGEPLAND) {
+  node.status({ fill: 'grey', shape: 'ring', text: 'Geplanned laden: tijdsblok stuurt' })
   return null
 }
 
-const label = stand.mode === MODE_INGEPLAND ? 'ingepland' : 'handmatig'
+const label = 'handmatig'
 
 if (stand.startStop === 0) {
   node.status({ fill: 'blue', shape: 'ring', text: label + ': pauze' })

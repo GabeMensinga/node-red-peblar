@@ -1,8 +1,13 @@
 // Gepland laden: binnen het gekozen tijdsblok laden, erbuiten pauzeren.
 //
-// Staat de lader in VRM op Auto, dan houdt deze node zich stil. Dan bepaalt de
-// energiemanager (Dynamic ESS) zelf wanneer er geladen wordt, en zou een vast
-// tijdsblok daar tegenin werken. Op Handmatig of Ingepland stuurt dit blok.
+// Dit is de uitvoering van de VRM-modus "Geplanned laden". Een virtueel EV-apparaat
+// heeft geen paden om een schema in op te slaan - bij een echte Victron-lader zit dat
+// in de lader zelf - dus zonder deze node doet die modus niets.
+//
+// Elke modus heeft zijn eigen stuurder, en ze blijven van elkaar af:
+//   Automatisch     -> Dynamic ESS, via de S2-instructies
+//   Geplanned laden -> deze node
+//   Handmatig       -> de start/stop-knop in VRM
 //
 // Invoer:
 //   - topic 'tik'          de inject van elke minuut: nu beslissen
@@ -20,6 +25,7 @@ const PRESETS = [
 
 const STANDAARD = { van: '23:00', tot: '07:00', actief: false, stroomA: 16 }
 const MODE_AUTO = 1
+const MODE_INGEPLAND = 2
 
 const cfg = Object.assign({}, STANDAARD, flow.get('venster') || {})
 const p = msg.payload
@@ -69,15 +75,23 @@ if (!isTik) {
 
 // --- 2. Beslissen ----------------------------------------------------------------------
 
-// Staat de lader in VRM op Auto, dan stuurt DESS. De handbedieningsnode houdt die
-// stand bij; zolang we hem niet gezien hebben gaan we uit van handmatig.
-if (Number(flow.get('evMode')) === MODE_AUTO) {
-  node.status({ fill: 'grey', shape: 'ring', text: 'Auto: energiemanager stuurt' })
+// De handbedieningsnode houdt de VRM-modus bij. Is die nog niet langsgekomen -
+// bijvoorbeeld vlak na een herstart van Node-RED - dan weten we hem niet, en vallen
+// we terug op de aan/uit-stand van dit blok zelf.
+const modeRuw = flow.get('evMode')
+const mode = modeRuw === undefined || modeRuw === null ? null : Number(modeRuw)
+
+if (mode !== null && mode !== MODE_INGEPLAND) {
+  node.status({
+    fill: 'grey',
+    shape: 'ring',
+    text: mode === MODE_AUTO ? 'Automatisch: energiemanager stuurt' : 'Handmatig: jij stuurt'
+  })
   return null
 }
 
-if (!cfg.actief) {
-  node.status({ fill: 'grey', shape: 'ring', text: 'venster uit' })
+if (mode === null && !cfg.actief) {
+  node.status({ fill: 'grey', shape: 'ring', text: 'uit' })
   return null
 }
 
@@ -103,16 +117,23 @@ const binnen = van <= tot
   ? (nuMin >= van && nuMin < tot)
   : (nuMin >= van || nuMin < tot)
 
-// Alleen schrijven als het besluit verandert. De schrijf-node zou een gelijke waarde
-// toch overslaan, maar dit scheelt een bericht per minuut in je debugpaneel.
+// Normaal alleen schrijven als het besluit verandert - dat scheelt een bericht per
+// minuut. Maar ook schrijven als de PAAL iets anders doet dan we besloten: zet iemand
+// hem tussendoor aan, dan zetten we hem binnen een minuut weer uit. Alleen op de
+// aan/uit-as corrigeren, niet op de exacte stroom; die mag iemand fijnregelen.
 const vorig = flow.get('vensterBinnen')
+const limietMa = flow.get('peblarLimietMa')
+const paalLaadt = typeof limietMa === 'number' ? limietMa > 0 : null
+const wijktAf = paalLaadt !== null && paalLaadt !== binnen
+
 flow.set('vensterBinnen', binnen)
 node.status({
   fill: binnen ? 'green' : 'grey',
   shape: 'dot',
-  text: (binnen ? 'binnen venster, ' + cfg.stroomA + ' A' : 'buiten venster, pauze') + ' (' + cfg.van + '-' + cfg.tot + ')'
+  text: (binnen ? 'binnen blok, ' + cfg.stroomA + ' A' : 'buiten blok, pauze') +
+    ' (' + cfg.van + '-' + cfg.tot + ')' + (wijktAf ? ' · corrigeert' : '')
 })
-if (vorig === binnen) return null
+if (vorig === binnen && !wijktAf) return null
 
 return {
   topic: 'venster',
