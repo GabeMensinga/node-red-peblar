@@ -160,6 +160,7 @@ nodes.append({
     "style": {"label": True}, "nodes": [
         "lk_in_metingen", "virtual_evcs", "dbg_ev_control", "dbg_s2_comm",
         "lk_out_ev_control", "s2_rm", "s2_ombc", "dbg_s2_instr", "lk_out_instr",
+        "fn_cem", "lk_in_modus_melden",
     ],
     "x": 54, "y": 59, "w": 1092, "h": 422,
 })
@@ -175,7 +176,7 @@ nodes += [
      # Uitgang 1 = doorgeefluik van de invoer (ongebruikt), 2 = laadbediening vanuit VRM,
      # 3 = S2. Die volgorde ligt vast in evcs.js: met laadbediening aan komt S2 op index 2,
      # en de node MOET drie uitgangen hebben, anders wordt S2 stilletjes niet ingeschakeld.
-     "x": 360, "y": 160, "wires": [[], ["lk_out_ev_control", "dbg_ev_control"], ["s2_rm", "dbg_s2_comm"]]},
+     "x": 360, "y": 160, "wires": [[], ["lk_out_ev_control", "dbg_ev_control"], ["s2_rm", "dbg_s2_comm", "fn_cem"]]},
     link_out("lk_out_ev_control", "EV: control", 650, 120, G1, ["lk_in_ev_control"]),
     debug_node("dbg_ev_control", "EV: control", 870, 120, G1, status="payload"),
     debug_node("dbg_s2_comm", "S2: communication", 890, 200, G1, status="payload.command", aan=False),
@@ -190,6 +191,8 @@ nodes += [
      "version": "0.9.7", "ombcConfig": "cfg_ombc", "x": 620, "y": 400,
      "wires": [["lk_out_instr", "dbg_s2_instr"], ["s2_rm"]]},
     link_out("lk_out_instr", "S2: instructies", 650, 340, G1, ["lk_in_instr"]),
+    function_node("fn_cem", "CEM onthouden", "cem_onthouden", 620, 250, 1, [[]], G1),
+    link_in("lk_in_modus_melden", "modus melden", 400, 460, G1, ["lk_out_modus"], [["s2_ombc"]]),
     debug_node("dbg_s2_instr", "S2 instructions", 880, 400, G1, status="payload"),
 ]
 
@@ -197,7 +200,7 @@ nodes += [
 G2 = "grp_metingen"
 nodes.append({
     "id": G2, "type": "group", "z": TAB, "name": "Metingen van de echte lader",
-    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen", "dbg_peblar"],
+    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen", "lk_out_modus", "dbg_peblar"],
     "x": 54, "y": 519, "w": 1092, "h": 202,
 })
 
@@ -205,8 +208,11 @@ nodes += [
     {"id": "peblar_read", "type": "peblar-read", "z": TAB, "g": G2,
      "name": "Peblar: status elke 10 s", "charger": "cfg_peblar", "resource": "state",
      "intervalS": 10, "x": 230, "y": 600, "wires": [["fn_naar_virtueel", "dbg_peblar"]]},
+    # Tweede uitgang meldt de actieve bedrijfsmodus aan de energiemanager. Zonder dat
+    # weet die niet in welke modus we staan en stuurt hij geen instructies.
     function_node("fn_naar_virtueel", "Peblar -> virtuele lader", "peblar_naar_virtueel",
-                  560, 600, 1, [["lk_out_metingen"]], G2),
+                  560, 600, 2, [["lk_out_metingen"], ["lk_out_modus"]], G2),
+    link_out("lk_out_modus", "modus melden", 830, 660, G2, ["lk_in_modus_melden"]),
     link_out("lk_out_metingen", "metingen", 830, 600, G2, ["lk_in_metingen"]),
     debug_node("dbg_peblar", "Peblar: status", 830, 670, G2, status="payload.cpState", aan=False),
 ]
