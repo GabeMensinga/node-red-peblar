@@ -29,7 +29,13 @@ const topic = String(msg.topic || '').toLowerCase()
 
 let instelling = false
 
-if (topic !== 'tik') {
+// Een kaal getal dat geen geldige vensterindex is, is de tijdstempel van de
+// minuut-tik (de inject stuurt een datum). Zo blijft dit werken ook als de topic
+// onderweg verdwijnt - wat gebeurt als 'topic' niet in de props van de inject staat.
+const isTik = topic === 'tik' ||
+  (typeof p === 'number' && !(Number.isInteger(p) && p >= 0 && p < PRESETS.length))
+
+if (!isTik) {
   if (typeof p === 'number' && Number.isInteger(p) && p >= 0 && p < PRESETS.length) {
     // Een keuze uit de schakelaar of een van de knoppen: venster kiezen en aanzetten.
     cfg.van = PRESETS[p].van

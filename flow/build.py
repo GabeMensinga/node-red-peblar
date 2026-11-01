@@ -277,11 +277,11 @@ nodes += [
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
      "topic": "", "payload": "2", "payloadType": "num", "x": 220, "y": 1350, "wires": [["fn_venster"]]},
     {"id": "inj_venster_uit", "type": "inject", "z": TAB, "g": G4, "name": "venster uit",
-     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "props": [{"p": "payload"}, {"p": "topic", "vt": "str"}], "repeat": "", "crontab": "", "once": False,
      "topic": "venster", "payload": "{\"actief\":false}", "payloadType": "json",
      "x": 220, "y": 1400, "wires": [["fn_venster"]]},
     {"id": "inj_minuut", "type": "inject", "z": TAB, "g": G4, "name": "elke minuut",
-     "props": [{"p": "payload"}], "repeat": "60", "crontab": "", "once": True, "onceDelay": "20",
+     "props": [{"p": "payload"}, {"p": "topic", "vt": "str"}], "repeat": "60", "crontab": "", "once": True, "onceDelay": "20",
      "topic": "tik", "payload": "", "payloadType": "date",
      "x": 220, "y": 1440, "wires": [["fn_venster"]]},
 
