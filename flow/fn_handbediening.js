@@ -26,6 +26,8 @@ switch (pad) {
   default: return null // AutoStart, EnableDisplay, Min/MaxCurrent: niets mee te doen
 }
 context.set('stand', stand)
+// Delen met de vensternode: die moet zwijgen zodra VRM op Auto staat.
+flow.set('evMode', stand.mode)
 
 // Staat de lader in Auto, dan stuurt Dynamic ESS via de S2-instructies. Dan houden
 // we ons hier stil: twee bronnen die om de beurt een andere stroom schrijven levert
