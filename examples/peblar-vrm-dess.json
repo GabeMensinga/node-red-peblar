@@ -398,12 +398,16 @@
       "dbg_fout",
       "in_modus",
       "fn_modus",
-      "lk_out_modus_antwoord"
+      "lk_out_modus_antwoord",
+      "inj_laadnu_aan",
+      "inj_laadnu_uit",
+      "fn_laadnu",
+      "out_vrmflags"
     ],
     "x": 54,
     "y": 759,
     "w": 1092,
-    "h": 362
+    "h": 422
   },
   {
     "id": "lk_in_ev_control",
@@ -639,6 +643,94 @@
     "targetType": "msg",
     "x": 800,
     "y": 1000,
+    "wires": []
+  },
+  {
+    "id": "inj_laadnu_aan",
+    "type": "inject",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "laad nu AAN",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "{\"instance\": 100, \"aan\": true}",
+    "payloadType": "json",
+    "x": 200,
+    "y": 1060,
+    "wires": [
+      [
+        "fn_laadnu"
+      ]
+    ]
+  },
+  {
+    "id": "inj_laadnu_uit",
+    "type": "inject",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "laad nu uit",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "{\"instance\": 100, \"aan\": false}",
+    "payloadType": "json",
+    "x": 200,
+    "y": 1110,
+    "wires": [
+      [
+        "fn_laadnu"
+      ]
+    ]
+  },
+  {
+    "id": "fn_laadnu",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Laad nu",
+    "func": "// \"Laad nu\" aan- of uitzetten via de VRM-vlag van Dynamic ESS.\n//\n// De instelling /Settings/DynamicEss/EvcsVrmFlags is een JSON-tekst met het\n// device-instance als sleutel en een bitvlag als waarde:\n//\n//   {}            niets aan de hand\n//   {\"100\": 1}    CHARGE_NOW voor lader 100\n//\n// Staat CHARGE_NOW aan, dan zet DESS zijn eigen vermogensdoel op maximaal, kiest\n// daarmee de modus Laden met factor 1.0 en stuurt dat als OMBC-instructie naar onze\n// resourcemanager. Dus: wel via de hele S2-keten, maar zonder prijsoverweging.\n// De noodteller (EVEmergencyStart) wordt erdoor geannuleerd.\n//\n// Invoer: { instance: 100, aan: true|false }\n\nconst CHARGE_NOW = 1\n\nconst p = msg.payload || {}\nconst instance = Number(p.instance)\nconst aan = Boolean(p.aan)\n\nif (!Number.isInteger(instance)) {\n  node.warn('geen geldig device-instance meegegeven: ' + JSON.stringify(p))\n  return null\n}\n\n// Bestaande vlaggen van andere laders laten staan; alleen die van ons aanpassen.\nlet vlaggen = {}\nconst vorige = flow.get('evcsVrmFlags')\nif (vorige && typeof vorige === 'object') vlaggen = Object.assign({}, vorige)\n\nif (aan) vlaggen[String(instance)] = CHARGE_NOW\nelse delete vlaggen[String(instance)]\n\nflow.set('evcsVrmFlags', vlaggen)\n\nnode.status({\n  fill: aan ? 'yellow' : 'grey',\n  shape: 'dot',\n  text: aan ? 'laad nu AAN (lader ' + instance + ')' : 'laad nu uit'\n})\n\n// De instelling is een string, geen object.\nreturn { payload: JSON.stringify(vlaggen) }\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 430,
+    "y": 1085,
+    "wires": [
+      [
+        "out_vrmflags"
+      ]
+    ]
+  },
+  {
+    "id": "out_vrmflags",
+    "type": "victron-output-settings",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "EvcsVrmFlags",
+    "outputs": 0,
+    "client": "victron-client-id",
+    "service": "com.victronenergy.settings",
+    "path": "/Settings/DynamicEss/EvcsVrmFlags",
+    "serviceObj": null,
+    "pathObj": null,
+    "initial": null,
+    "onlyChanges": false,
+    "x": 680,
+    "y": 1085,
     "wires": []
   },
   {
