@@ -56,7 +56,9 @@
       "s2_rm",
       "s2_ombc",
       "dbg_s2_instr",
-      "lk_out_instr"
+      "lk_out_instr",
+      "fn_cem",
+      "lk_in_modus_melden"
     ],
     "x": 54,
     "y": 59,
@@ -107,7 +109,8 @@
       ],
       [
         "s2_rm",
-        "dbg_s2_comm"
+        "dbg_s2_comm",
+        "fn_cem"
       ]
     ]
   },
@@ -215,6 +218,41 @@
     "wires": []
   },
   {
+    "id": "fn_cem",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "CEM onthouden",
+    "func": "// Onthoudt met welke CEM we verbonden zijn.\n//\n// Elk S2-bericht van de transportlaag draagt een cemId (bij Dynamic ESS is dat\n// \"dynamic_ess\"). We hebben die nodig om ongevraagd een modusbevestiging te kunnen\n// sturen: zonder cemId weet de resourcemanager niet aan wie hij het moet melden.\n\nconst cemId = msg.payload && msg.payload.cemId\nif (!cemId) return null\n\nif (flow.get('cemId') !== cemId) {\n  flow.set('cemId', cemId)\n  node.status({ fill: 'green', shape: 'dot', text: cemId })\n}\nreturn null\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 620,
+    "y": 250,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "lk_in_modus_melden",
+    "type": "link in",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "modus melden",
+    "links": [
+      "lk_out_modus"
+    ],
+    "x": 400,
+    "y": 460,
+    "wires": [
+      [
+        "s2_ombc"
+      ]
+    ]
+  },
+  {
     "id": "dbg_s2_instr",
     "type": "debug",
     "z": "peblar_vrm_tab",
@@ -244,6 +282,7 @@
       "peblar_read",
       "fn_naar_virtueel",
       "lk_out_metingen",
+      "lk_out_modus",
       "dbg_peblar"
     ],
     "x": 54,
@@ -275,8 +314,8 @@
     "z": "peblar_vrm_tab",
     "g": "grp_metingen",
     "name": "Peblar -> virtuele lader",
-    "func": "// Peblar-status -> velden van de virtuele EV-lader.\n//\n// De virtuele lader is wat VRM en Dynamic ESS zien. Binnen komt de genormaliseerde\n// payload van peblar-read, eruit gaat het invoerformaat van de Virtual Device-node.\n//\n// We sturen ALTIJD alle velden mee, niet alleen de gewijzigde: na een deploy of\n// herstart is de flowcontext leeg en blijft het apparaat anders half gevuld achter.\n//\n// Dat we hier ook SetCurrent en StartStop terugschrijven is geen lus: de node merkt\n// een waarde die de flow zelf zet als 'local' en stuurt die niet opnieuw naar buiten.\n// Dit is juist de terugkoppeling - VRM ziet zo wat de paal er werkelijk van maakte.\n\nconst s = msg.payload || {}\n\n// Status-enum van de Victron EV-lader (uit evcs.js). De Peblar meldt een CP-toestand;\n// die vertalen we. Let op: 7 is 'Low SOC', geen storing - niet voor fouten gebruiken.\nconst LOSGEKOPPELD = 0   // State A: geen auto\nconst VERBONDEN = 1      // State B: auto aan de kabel, niet aan het laden\nconst LADEN = 2          // State C/D: laadt\nconst CP_FOUT = 10       // 'CP input test error (shorted)'\n\n// De enum kent geen algemene storingswaarde. Voor State E (kortsluiting naar PE of\n// uitgeschakeld), State F (fout door de lader gemeld) en een onmeetbaar CP-signaal is\n// 10 de dichtstbijzijnde; de echte toestand zetten we in de waarschuwing, zodat je in\n// het log ziet wat de paal zelf zei.\nfunction status (st) {\n  if (st.charging) return LADEN\n  if (st.connected) return VERBONDEN\n  if (st.fault || st.cpState === 'unknown state') {\n    node.warn('Peblar meldt ' + st.cpState + ' - doorgegeven als status ' + CP_FOUT +\n      ' (de EV-lader-enum kent geen algemene storingswaarde)')\n    return CP_FOUT\n  }\n  return LOSGEKOPPELD\n}\n\n// De paal meet per fase in mA, de EV-lader verwacht ampere. De hoogste fase is de\n// waarde die ertoe doet: bij driefasig laden zijn ze vrijwel gelijk.\nfunction hoogsteStroomA (fasen) {\n  const waarden = (fasen || []).filter((v) => typeof v === 'number')\n  return waarden.length === 0 ? 0 : Math.round((Math.max.apply(null, waarden) / 1000) * 10) / 10\n}\n\nfunction watt (v) {\n  return typeof v === 'number' ? Math.round(v) : 0\n}\n\nconst velden = {\n  '/Ac/Power': watt(s.powerW),\n  '/Ac/L1/Power': watt((s.powerPhasesW || [])[0]),\n  '/Ac/L2/Power': watt((s.powerPhasesW || [])[1]),\n  '/Ac/L3/Power': watt((s.powerPhasesW || [])[2]),\n  // De meterstand van de paal zelf is leidend; daarom staat evcs_auto_energy uit.\n  '/Ac/Energy/Forward': Math.round((s.energyTotalWh || 0) / 100) / 10,\n  '/Current': hoogsteStroomA(s.currentPhasesMa),\n  '/Status': status(s),\n  '/SetCurrent': Math.round((s.currentLimitMa || 0) / 1000),\n  '/StartStop': s.currentLimitMa > 0 ? 1 : 0,\n  // Grenzen van deze installatie: 11 kW Peblar, 6-16 A per fase. Hiermee weet VRM\n  // welke speelruimte er is in plaats van de standaard 6-32 A.\n  '/MinCurrent': 6,\n  '/MaxCurrent': 16,\n  '/Connected': 1\n}\n\nnode.status({\n  fill: s.charging ? 'green' : (s.connected ? 'yellow' : 'grey'),\n  shape: 'dot',\n  text: velden['/Ac/Power'] + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']\n})\n\n// De vensternode vergelijkt zijn besluit met deze waarde: zo merkt hij het als\n// iets anders de paal ondertussen heeft aangezet.\nflow.set('peblarLimietMa', s.currentLimitMa)\n\nmsg.payload = velden\nreturn msg\n",
-    "outputs": 1,
+    "func": "// Peblar-status -> velden van de virtuele EV-lader.\n//\n// De virtuele lader is wat VRM en Dynamic ESS zien. Binnen komt de genormaliseerde\n// payload van peblar-read, eruit gaat het invoerformaat van de Virtual Device-node.\n//\n// We sturen ALTIJD alle velden mee, niet alleen de gewijzigde: na een deploy of\n// herstart is de flowcontext leeg en blijft het apparaat anders half gevuld achter.\n//\n// Dat we hier ook SetCurrent en StartStop terugschrijven is geen lus: de node merkt\n// een waarde die de flow zelf zet als 'local' en stuurt die niet opnieuw naar buiten.\n// Dit is juist de terugkoppeling - VRM ziet zo wat de paal er werkelijk van maakte.\n\nconst s = msg.payload || {}\n\n// Status-enum van de Victron EV-lader (uit evcs.js). De Peblar meldt een CP-toestand;\n// die vertalen we. Let op: 7 is 'Low SOC', geen storing - niet voor fouten gebruiken.\nconst LOSGEKOPPELD = 0   // State A: geen auto\nconst VERBONDEN = 1      // State B: auto aan de kabel, niet aan het laden\nconst LADEN = 2          // State C/D: laadt\nconst CP_FOUT = 10       // 'CP input test error (shorted)'\n\n// De enum kent geen algemene storingswaarde. Voor State E (kortsluiting naar PE of\n// uitgeschakeld), State F (fout door de lader gemeld) en een onmeetbaar CP-signaal is\n// 10 de dichtstbijzijnde; de echte toestand zetten we in de waarschuwing, zodat je in\n// het log ziet wat de paal zelf zei.\nfunction status (st) {\n  if (st.charging) return LADEN\n  if (st.connected) return VERBONDEN\n  if (st.fault || st.cpState === 'unknown state') {\n    node.warn('Peblar meldt ' + st.cpState + ' - doorgegeven als status ' + CP_FOUT +\n      ' (de EV-lader-enum kent geen algemene storingswaarde)')\n    return CP_FOUT\n  }\n  return LOSGEKOPPELD\n}\n\n// De paal meet per fase in mA, de EV-lader verwacht ampere. De hoogste fase is de\n// waarde die ertoe doet: bij driefasig laden zijn ze vrijwel gelijk.\nfunction hoogsteStroomA (fasen) {\n  const waarden = (fasen || []).filter((v) => typeof v === 'number')\n  return waarden.length === 0 ? 0 : Math.round((Math.max.apply(null, waarden) / 1000) * 10) / 10\n}\n\nfunction watt (v) {\n  return typeof v === 'number' ? Math.round(v) : 0\n}\n\nconst velden = {\n  '/Ac/Power': watt(s.powerW),\n  '/Ac/L1/Power': watt((s.powerPhasesW || [])[0]),\n  '/Ac/L2/Power': watt((s.powerPhasesW || [])[1]),\n  '/Ac/L3/Power': watt((s.powerPhasesW || [])[2]),\n  // De meterstand van de paal zelf is leidend; daarom staat evcs_auto_energy uit.\n  '/Ac/Energy/Forward': Math.round((s.energyTotalWh || 0) / 100) / 10,\n  '/Current': hoogsteStroomA(s.currentPhasesMa),\n  '/Status': status(s),\n  '/SetCurrent': Math.round((s.currentLimitMa || 0) / 1000),\n  '/StartStop': s.currentLimitMa > 0 ? 1 : 0,\n  // Grenzen van deze installatie: 11 kW Peblar, 6-16 A per fase. Hiermee weet VRM\n  // welke speelruimte er is in plaats van de standaard 6-32 A.\n  '/MinCurrent': 6,\n  '/MaxCurrent': 16,\n  '/Connected': 1\n}\n\nnode.status({\n  fill: s.charging ? 'green' : (s.connected ? 'yellow' : 'grey'),\n  shape: 'dot',\n  text: velden['/Ac/Power'] + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']\n})\n\n// De vensternode vergelijkt zijn besluit met deze waarde: zo merkt hij het als\n// iets anders de paal ondertussen heeft aangezet.\nflow.set('peblarLimietMa', s.currentLimitMa)\n\n// --- Modus melden aan de energiemanager ----------------------------------------------\n// De CEM stuurt pas instructies als hij weet in welke bedrijfsmodus wij staan, en wij\n// melden dat normaal pas nadat we een instructie hebben uitgevoerd. Dat is een kip-en-ei\n// waar niets uit komt. Daarom melden we de modus die we FEITELIJK draaien, afgeleid uit\n// de laadlimiet van de paal, telkens als die verandert.\nconst MODE_STANDBY = '7c3f0a20-0000-4000-8000-000000000001'\nconst MODE_LADEN = '7c3f0a20-0000-4000-8000-000000000002'\n\nconst huidigeModus = s.currentLimitMa > 0 ? MODE_LADEN : MODE_STANDBY\nconst cemId = flow.get('cemId')\nlet bevestiging = null\n\nif (cemId && flow.get('gemeldeModus') !== huidigeModus) {\n  flow.set('gemeldeModus', huidigeModus)\n  bevestiging = {\n    topic: 'ModeConfirmation',\n    cemId,\n    payload: { confirmedOperationModeId: huidigeModus }\n  }\n}\n\nmsg.payload = velden\nreturn [msg, bevestiging]\n",
+    "outputs": 2,
     "timeout": 0,
     "initialize": "",
     "finalize": "",
@@ -286,8 +325,25 @@
     "wires": [
       [
         "lk_out_metingen"
+      ],
+      [
+        "lk_out_modus"
       ]
     ]
+  },
+  {
+    "id": "lk_out_modus",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "modus melden",
+    "mode": "link",
+    "links": [
+      "lk_in_modus_melden"
+    ],
+    "x": 830,
+    "y": 660,
+    "wires": []
   },
   {
     "id": "lk_out_metingen",

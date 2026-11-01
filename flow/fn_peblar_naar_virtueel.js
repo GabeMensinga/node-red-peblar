@@ -73,5 +73,26 @@ node.status({
 // iets anders de paal ondertussen heeft aangezet.
 flow.set('peblarLimietMa', s.currentLimitMa)
 
+// --- Modus melden aan de energiemanager ----------------------------------------------
+// De CEM stuurt pas instructies als hij weet in welke bedrijfsmodus wij staan, en wij
+// melden dat normaal pas nadat we een instructie hebben uitgevoerd. Dat is een kip-en-ei
+// waar niets uit komt. Daarom melden we de modus die we FEITELIJK draaien, afgeleid uit
+// de laadlimiet van de paal, telkens als die verandert.
+const MODE_STANDBY = '__MODE_STANDBY__'
+const MODE_LADEN = '__MODE_LADEN__'
+
+const huidigeModus = s.currentLimitMa > 0 ? MODE_LADEN : MODE_STANDBY
+const cemId = flow.get('cemId')
+let bevestiging = null
+
+if (cemId && flow.get('gemeldeModus') !== huidigeModus) {
+  flow.set('gemeldeModus', huidigeModus)
+  bevestiging = {
+    topic: 'ModeConfirmation',
+    cemId,
+    payload: { confirmedOperationModeId: huidigeModus }
+  }
+}
+
 msg.payload = velden
-return msg
+return [msg, bevestiging]
