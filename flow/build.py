@@ -220,6 +220,38 @@ nodes += [
     debug_node("dbg_fout", "fout", 800, 1000, G3, veld="error"),
 ]
 
+# --- groep 4: laadvenster -------------------------------------------------------------
+G4 = "grp_venster"
+nodes.append({
+    "id": G4, "type": "group", "z": TAB, "name": "Laadvenster (tijdelijk, tot DESS stuurt)",
+    "style": {"label": True}, "nodes": ["inj_minuut", "lk_in_venster", "fn_venster", "dbg_venster", "cmt_venster"],
+    "x": 54, "y": 1099, "w": 1092, "h": 242,
+})
+
+nodes += [
+    {"id": "cmt_venster", "type": "comment", "z": TAB, "g": G4,
+     "name": "Voed dit met je bestaande schakelaar en vensterknoppen",
+     "info": (
+         "Zet in je tab 'Peblar venster' een link out achter de schakelaar en de drie\n"
+         "vensterknoppen, en wijs die naar de link in hiernaast.\n\n"
+         "Verwacht wordt:\n"
+         "  { van: '23:00', tot: '07:00' }   een venster\n"
+         "  { actief: true }                 aan/uit (of een kaal getal met 'venster' in de topic)\n"
+         "  { stroomA: 10 }                  laadstroom binnen het venster\n\n"
+         "De node beslist elke minuut opnieuw en schrijft alleen als het besluit verandert.\n"
+         "Staat de lader in VRM op Auto, dan houdt het venster zich stil: dan stuurt DESS."
+     ),
+     "x": 320, "y": 1140, "wires": []},
+    {"id": "inj_minuut", "type": "inject", "z": TAB, "g": G4, "name": "elke minuut",
+     "props": [{"p": "payload"}], "repeat": "60", "crontab": "", "once": True, "onceDelay": "20",
+     "topic": "tik", "payload": "", "payloadType": "date",
+     "x": 200, "y": 1210, "wires": [["fn_venster"]]},
+    link_in("lk_in_venster", "venster-instelling", 200, 1270, G4, [], [["fn_venster"]]),
+    function_node("fn_venster", "Venster -> Peblar", "venster", 460, 1240, 1,
+                  [["peblar_write", "dbg_venster"]], G4),
+    debug_node("dbg_venster", "venster", 740, 1300, G4, status="payload"),
+]
+
 UIT.parent.mkdir(parents=True, exist_ok=True)
 UIT.write_text(json.dumps(nodes, indent=2, ensure_ascii=False) + "\n")
 print(f"{UIT} geschreven: {len(nodes)} nodes")
