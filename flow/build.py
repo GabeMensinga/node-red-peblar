@@ -192,7 +192,7 @@ nodes += [
      "wires": [["lk_out_instr", "dbg_s2_instr"], ["s2_rm"]]},
     link_out("lk_out_instr", "S2: instructies", 650, 340, G1, ["lk_in_instr"]),
     function_node("fn_cem", "CEM onthouden", "cem_onthouden", 620, 250, 1, [[]], G1),
-    link_in("lk_in_modus_melden", "modus melden", 400, 460, G1, ["lk_out_modus"], [["s2_ombc"]]),
+    link_in("lk_in_modus_melden", "modus melden", 400, 460, G1, ["lk_out_modus", "lk_out_modus_antwoord"], [["s2_ombc"]]),
     debug_node("dbg_s2_instr", "S2 instructions", 880, 400, G1, status="payload"),
 ]
 
@@ -224,7 +224,7 @@ nodes.append({
     "style": {"label": True}, "nodes": [
         "lk_in_ev_control", "lk_in_instr", "fn_handbediening", "fn_modus_s2",
         "peblar_write", "fn_bevestiging", "dbg_bevestiging", "catch_fouten", "dbg_fout",
-        "in_modus", "fn_modus",
+        "in_modus", "fn_modus", "lk_out_modus_antwoord",
     ],
     "x": 54, "y": 759, "w": 1092, "h": 362,
 })
@@ -234,8 +234,10 @@ nodes += [
     link_in("lk_in_instr", "S2-instructies", 130, 940, G3, ["lk_out_instr"], [["fn_modus_s2"]]),
     function_node("fn_handbediening", "Handbediening -> Peblar", "handbediening",
                   360, 840, 1, [["peblar_write"]], G3),
+    # Tweede uitgang beantwoordt een ModeRequest met de modus die de paal nu draait.
     function_node("fn_modus_s2", "S2-instructie -> Peblar", "modus_naar_peblar",
-                  360, 940, 1, [["peblar_write"]], G3),
+                  360, 940, 2, [["peblar_write"], ["lk_out_modus_antwoord"]], G3),
+    link_out("lk_out_modus_antwoord", "modus melden", 620, 1000, G3, ["lk_in_modus_melden"]),
     {"id": "peblar_write", "type": "peblar-write", "z": TAB, "g": G3,
      "name": "Peblar: laadstroom zetten", "charger": "cfg_peblar", "action": "current",
      "unit": "mA", "dryRun": True, "writeThresholdMa": 500, "maxCurrentMa": 0,

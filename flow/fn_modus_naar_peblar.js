@@ -21,14 +21,29 @@ const MAX_A = 16
 const MODE_STANDBY = '__MODE_STANDBY__'
 const MODE_LADEN = '__MODE_LADEN__'
 
+
 // De s2-ombc-node stuurt twee soorten berichten op deze uitgang:
 //   ModeInstruction - doe dit; payload { id, index, label, factor, commodityPower, values }
 //   ModeRequest     - welke modus kun je waarmaken; daar antwoorden we (nog) niet op
 // Alles wat geen instructie is laten we stil passeren: eerder gaf dat een
 // waarschuwing "onbegrepen S2-instructie: {}" bij elk verzoek.
+// Een ModeRequest is de vraag "in welke modus sta je nu?". Daar antwoorden we direct
+// op, met de modus die de paal feitelijk draait. Wachten tot er iets verandert werkt
+// niet: bij een herverbinding verandert er niets, en dan blijft de CEM wachten.
+if (msg.topic === 'ModeRequest') {
+  const limietMa = flow.get('peblarLimietMa')
+  const modus = typeof limietMa === 'number' && limietMa > 0 ? MODE_LADEN : MODE_STANDBY
+  node.status({ fill: 'blue', shape: 'dot', text: 'gevraagd -> ' + (modus === MODE_LADEN ? 'Laden' : 'Standby/off') })
+  return [null, {
+    topic: 'ModeConfirmation',
+    cemId: msg.cemId,
+    payload: { confirmedOperationModeId: modus }
+  }]
+}
+
 if (msg.topic && msg.topic !== 'ModeInstruction') {
   node.status({ fill: 'grey', shape: 'ring', text: String(msg.topic) })
-  return null
+  return [null, null]
 }
 
 const p = msg.payload || {}
@@ -56,7 +71,7 @@ if (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label
   // schrijf-node vangt het af als er hierna lang niets meer binnenkomt.
   node.warn('onbegrepen S2-instructie, niets geschreven: ' + JSON.stringify(p).slice(0, 200))
   node.status({ fill: 'red', shape: 'ring', text: 'onbegrepen instructie' })
-  return null
+  return [null, null]
 }
 
 if (modusId !== '' && modusId !== MODE_STANDBY && modusId !== MODE_LADEN) {
@@ -77,4 +92,4 @@ node.status({
 // ModeConfirmation terugsturen met dezelfde modus-id en dezelfde cemId.
 flow.set('s2Openstaand', { cemId: msg.cemId, id: modusId, label })
 
-return { topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }
+return [{ topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }, null]
