@@ -332,17 +332,19 @@
       "lk_in_ev_control",
       "lk_in_instr",
       "fn_handbediening",
-      "fn_modus",
+      "fn_modus_s2",
       "peblar_write",
       "fn_bevestiging",
       "dbg_bevestiging",
       "catch_fouten",
-      "dbg_fout"
+      "dbg_fout",
+      "in_modus",
+      "fn_modus"
     ],
     "x": 54,
     "y": 759,
     "w": 1092,
-    "h": 302
+    "h": 362
   },
   {
     "id": "lk_in_ev_control",
@@ -374,7 +376,7 @@
     "y": 940,
     "wires": [
       [
-        "fn_modus"
+        "fn_modus_s2"
       ]
     ]
   },
@@ -384,7 +386,7 @@
     "z": "peblar_vrm_tab",
     "g": "grp_aansturing",
     "name": "Handbediening -> Peblar",
-    "func": "// Handbediening vanuit VRM -> Peblar.\n//\n// De virtuele lader geeft op zijn eerste uitgang door wat VRM, de Remote Console of\n// het schermpje aan de lader vraagt. Vorm: { topic: '/SetCurrent', payload: 16 }.\n// Alleen echte wijzigingen van buitenaf komen hier langs - wat onze eigen metingen\n// terugschrijven wordt als 'local' herkend en niet doorgestuurd.\n//\n// Schrijfbare paden: Mode, StartStop, AutoStart, EnableDisplay, SetCurrent,\n// MinCurrent, MaxCurrent. Wij doen iets met de eerste drie; de rest negeren we.\n\nconst MODE_HANDMATIG = 0\nconst MODE_AUTO = 1\nconst MODE_INGEPLAND = 2\n\nconst pad = String(msg.topic || '').replace(/^\\//, '')\nconst waarde = msg.payload\n\n// De laatst bekende stand onthouden: een los SetCurrent-bericht zegt niets over\n// start/stop, en andersom.\nconst stand = context.get('stand') || { mode: MODE_HANDMATIG, startStop: 0, setCurrent: 6 }\n\nswitch (pad) {\n  case 'Mode': stand.mode = Number(waarde); break\n  case 'StartStop': stand.startStop = Number(waarde); break\n  case 'SetCurrent': stand.setCurrent = Number(waarde); break\n  default: return null // AutoStart, EnableDisplay, Min/MaxCurrent: niets mee te doen\n}\ncontext.set('stand', stand)\n// Delen met de vensternode: die moet zwijgen zodra VRM op Auto staat.\nflow.set('evMode', stand.mode)\n\n// Elke modus heeft zijn eigen stuurder. Alleen in Handmatig zijn wij het.\n//   Automatisch    -> Dynamic ESS, via de S2-instructies\n//   Geplanned laden -> de vensternode\n// Twee bronnen die om de beurt een andere stroom schrijven levert een paal op die\n// blijft schakelen, dus hier stoppen zodra we niet aan de beurt zijn.\nif (stand.mode === MODE_AUTO) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'Automatisch: energiemanager stuurt' })\n  return null\n}\nif (stand.mode === MODE_INGEPLAND) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'Geplanned laden: tijdsblok stuurt' })\n  return null\n}\n\nconst label = 'handmatig'\n\nif (stand.startStop === 0) {\n  node.status({ fill: 'blue', shape: 'ring', text: label + ': pauze' })\n  return { topic: 'handbediening', payload: { pause: true } }\n}\n\nnode.status({ fill: 'blue', shape: 'dot', text: label + ': ' + stand.setCurrent + ' A' })\nreturn { topic: 'handbediening', payload: { currentA: stand.setCurrent } }\n",
+    "func": "// Handbediening vanuit VRM -> Peblar.\n//\n// De virtuele lader geeft op zijn eerste uitgang door wat VRM, de Remote Console of\n// het schermpje aan de lader vraagt. Vorm: { topic: '/SetCurrent', payload: 16 }.\n// Alleen echte wijzigingen van buitenaf komen hier langs - wat onze eigen metingen\n// terugschrijven wordt als 'local' herkend en niet doorgestuurd.\n//\n// Schrijfbare paden: Mode, StartStop, AutoStart, EnableDisplay, SetCurrent,\n// MinCurrent, MaxCurrent. Wij doen iets met de eerste drie; de rest negeren we.\n\nconst MODE_HANDMATIG = 0\nconst MODE_AUTO = 1\nconst MODE_INGEPLAND = 2\n\nconst pad = String(msg.topic || '').replace(/^\\//, '')\nconst waarde = msg.payload\n\n// De laatst bekende stand onthouden: een los SetCurrent-bericht zegt niets over\n// start/stop, en andersom.\nconst stand = context.get('stand') || { mode: MODE_HANDMATIG, startStop: 0, setCurrent: 6 }\n\nswitch (pad) {\n  case 'Mode': stand.mode = Number(waarde); break\n  case 'StartStop': stand.startStop = Number(waarde); break\n  case 'SetCurrent': stand.setCurrent = Number(waarde); break\n  default: return null // AutoStart, EnableDisplay, Min/MaxCurrent: niets mee te doen\n}\ncontext.set('stand', stand)\n\n// De modus die de leesnode 'VRM-modus lezen' bijhoudt is leidend: die kent hem ook\n// na een herstart, terwijl wij hem alleen horen als hij verandert. Zolang die node\n// nog niets heeft gemeld vallen we terug op wat we zelf gezien hebben.\nconst uitLezing = flow.get('evMode')\nif (uitLezing === undefined || uitLezing === null) flow.set('evMode', stand.mode)\nelse stand.mode = Number(uitLezing)\n\n// Elke modus heeft zijn eigen stuurder. Alleen in Handmatig zijn wij het.\n//   Automatisch    -> Dynamic ESS, via de S2-instructies\n//   Geplanned laden -> de vensternode\n// Twee bronnen die om de beurt een andere stroom schrijven levert een paal op die\n// blijft schakelen, dus hier stoppen zodra we niet aan de beurt zijn.\nif (stand.mode === MODE_AUTO) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'Automatisch: energiemanager stuurt' })\n  return null\n}\nif (stand.mode === MODE_INGEPLAND) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'Geplanned laden: tijdsblok stuurt' })\n  return null\n}\n\nconst label = 'handmatig'\n\nif (stand.startStop === 0) {\n  node.status({ fill: 'blue', shape: 'ring', text: label + ': pauze' })\n  return { topic: 'handbediening', payload: { pause: true } }\n}\n\nnode.status({ fill: 'blue', shape: 'dot', text: label + ': ' + stand.setCurrent + ' A' })\nreturn { topic: 'handbediening', payload: { currentA: stand.setCurrent } }\n",
     "outputs": 1,
     "timeout": 0,
     "initialize": "",
@@ -399,7 +401,7 @@
     ]
   },
   {
-    "id": "fn_modus",
+    "id": "fn_modus_s2",
     "type": "function",
     "z": "peblar_vrm_tab",
     "g": "grp_aansturing",
@@ -480,6 +482,50 @@
     "wires": [],
     "statusVal": "payload.reden",
     "statusType": "auto"
+  },
+  {
+    "id": "in_modus",
+    "type": "victron-input-evcharger",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "VRM-modus lezen",
+    "outputs": 1,
+    "client": "victron-client-id",
+    "service": "",
+    "path": "/Mode",
+    "serviceObj": null,
+    "pathObj": null,
+    "initial": null,
+    "onlyChanges": false,
+    "roundValues": "no",
+    "rateLimit": 0,
+    "x": 200,
+    "y": 1000,
+    "wires": [
+      [
+        "fn_modus"
+      ]
+    ]
+  },
+  {
+    "id": "fn_modus",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Modus onthouden",
+    "func": "// Onthoudt de VRM-modus van de lader, zodat de rest van de flow weet wie er stuurt.\n//\n// Nodig omdat de virtuele lader zijn bedieningswaarden alleen doorgeeft als ze\n// VERANDEREN. Na een herstart van Node-RED, of na het opnieuw importeren van deze\n// flow, weet de flow de modus dan niet - en gokken is hier geen optie: het bepaalt\n// of het tijdsblok mag sturen of juist zijn mond moet houden.\n\nconst MODI = { 0: 'Handmatig', 1: 'Automatisch', 2: 'Geplanned laden' }\n\nconst waarde = Number(msg.payload)\nif (!Number.isInteger(waarde) || MODI[waarde] === undefined) {\n  node.warn('onbekende modus van de lader: ' + JSON.stringify(msg.payload))\n  return null\n}\n\nconst vorige = flow.get('evMode')\nflow.set('evMode', waarde)\n\nnode.status({ fill: 'blue', shape: 'dot', text: MODI[waarde] })\n\n// Alleen doorgeven als het echt verandert, zodat de vensternode meteen opnieuw\n// beslist in plaats van tot de volgende minuut te wachten.\nif (Number(vorige) === waarde) return null\nreturn { topic: 'modus', payload: { modus: waarde, naam: MODI[waarde] } }\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 450,
+    "y": 1000,
+    "wires": [
+      [
+        "fn_venster"
+      ]
+    ]
   },
   {
     "id": "catch_fouten",
