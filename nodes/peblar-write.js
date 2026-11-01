@@ -219,7 +219,14 @@ module.exports = function (RED) {
         })
         .then(report => {
           showStatus(report)
-          if (request.currentMa !== undefined) failSafe.kick()
+          // De fail-safe bewaakt een AUTOMATISCHE stuurder die stilvalt. Bij
+          // handbediening is stilte juist normaal - iemand zet een stroom en laat het
+          // daarbij - dus dan zetten we de klok stil in plaats van hem te starten.
+          // Anders pauzeert de paal midden in een handmatige laadsessie.
+          if (request.currentMa !== undefined) {
+            if (msg.topic === 'handbediening') failSafe.cancel()
+            else failSafe.kick()
+          }
           send(Object.assign({}, msg, { payload: report }))
           if (done) done()
         })
