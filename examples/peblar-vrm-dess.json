@@ -61,9 +61,9 @@
       "lk_in_modus_melden"
     ],
     "x": 54,
-    "y": 59,
-    "w": 1092,
-    "h": 422
+    "y": 40,
+    "w": 1200,
+    "h": 420
   },
   {
     "id": "lk_in_metingen",
@@ -74,8 +74,8 @@
     "links": [
       "lk_out_metingen"
     ],
-    "x": 130,
-    "y": 160,
+    "x": 150,
+    "y": 120,
     "wires": [
       [
         "virtual_evcs"
@@ -99,7 +99,7 @@
     "evcs_auto_energy": false,
     "evcs_charging_control": true,
     "evcs_auto_session": true,
-    "x": 360,
+    "x": 420,
     "y": 160,
     "wires": [
       [],
@@ -124,8 +124,8 @@
     "links": [
       "lk_in_ev_control"
     ],
-    "x": 650,
-    "y": 120,
+    "x": 740,
+    "y": 100,
     "wires": []
   },
   {
@@ -140,8 +140,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 870,
-    "y": 120,
+    "x": 950,
+    "y": 100,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"
@@ -158,8 +158,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 890,
-    "y": 200,
+    "x": 950,
+    "y": 160,
     "wires": [],
     "statusVal": "payload.command",
     "statusType": "auto"
@@ -172,8 +172,8 @@
     "name": "S2: Peblar EV-lader",
     "rmConfig": "cfg_rm",
     "cem": "",
-    "x": 360,
-    "y": 340,
+    "x": 420,
+    "y": 300,
     "wires": [
       [
         "virtual_evcs"
@@ -191,8 +191,8 @@
     "name": "",
     "version": "0.9.7",
     "ombcConfig": "cfg_ombc",
-    "x": 620,
-    "y": 400,
+    "x": 700,
+    "y": 380,
     "wires": [
       [
         "lk_out_instr",
@@ -213,8 +213,8 @@
     "links": [
       "lk_in_instr"
     ],
-    "x": 650,
-    "y": 340,
+    "x": 950,
+    "y": 300,
     "wires": []
   },
   {
@@ -229,8 +229,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 620,
-    "y": 250,
+    "x": 740,
+    "y": 220,
     "wires": [
       []
     ]
@@ -245,8 +245,8 @@
       "lk_out_modus",
       "lk_out_modus_antwoord"
     ],
-    "x": 400,
-    "y": 460,
+    "x": 150,
+    "y": 380,
     "wires": [
       [
         "s2_ombc"
@@ -265,8 +265,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 880,
-    "y": 400,
+    "x": 950,
+    "y": 380,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"
@@ -287,9 +287,9 @@
       "dbg_peblar"
     ],
     "x": 54,
-    "y": 519,
-    "w": 1092,
-    "h": 202
+    "y": 500,
+    "w": 1200,
+    "h": 180
   },
   {
     "id": "peblar_read",
@@ -300,8 +300,8 @@
     "charger": "cfg_peblar",
     "resource": "state",
     "intervalS": 10,
-    "x": 230,
-    "y": 600,
+    "x": 200,
+    "y": 560,
     "wires": [
       [
         "fn_naar_virtueel",
@@ -321,8 +321,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 560,
-    "y": 600,
+    "x": 500,
+    "y": 580,
     "wires": [
       [
         "lk_out_metingen"
@@ -342,8 +342,8 @@
     "links": [
       "lk_in_modus_melden"
     ],
-    "x": 830,
-    "y": 660,
+    "x": 790,
+    "y": 620,
     "wires": []
   },
   {
@@ -356,8 +356,8 @@
     "links": [
       "lk_in_metingen"
     ],
-    "x": 830,
-    "y": 600,
+    "x": 790,
+    "y": 560,
     "wires": []
   },
   {
@@ -372,8 +372,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 830,
-    "y": 670,
+    "x": 980,
+    "y": 560,
     "wires": [],
     "statusVal": "payload.cpState",
     "statusType": "auto"
@@ -398,16 +398,12 @@
       "dbg_fout",
       "in_modus",
       "fn_modus",
-      "lk_out_modus_antwoord",
-      "inj_laadnu_aan",
-      "inj_laadnu_uit",
-      "fn_laadnu",
-      "out_vrmflags"
+      "lk_out_modus_antwoord"
     ],
     "x": 54,
-    "y": 759,
-    "w": 1092,
-    "h": 422
+    "y": 720,
+    "w": 1200,
+    "h": 380
   },
   {
     "id": "lk_in_ev_control",
@@ -418,8 +414,8 @@
     "links": [
       "lk_out_ev_control"
     ],
-    "x": 130,
-    "y": 840,
+    "x": 150,
+    "y": 780,
     "wires": [
       [
         "fn_handbediening"
@@ -435,8 +431,8 @@
     "links": [
       "lk_out_instr"
     ],
-    "x": 130,
-    "y": 940,
+    "x": 150,
+    "y": 860,
     "wires": [
       [
         "fn_modus_s2"
@@ -455,8 +451,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 360,
-    "y": 840,
+    "x": 420,
+    "y": 780,
     "wires": [
       [
         "peblar_write"
@@ -475,8 +471,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 360,
-    "y": 940,
+    "x": 420,
+    "y": 860,
     "wires": [
       [
         "peblar_write"
@@ -496,8 +492,8 @@
     "links": [
       "lk_in_modus_melden"
     ],
-    "x": 620,
-    "y": 1000,
+    "x": 700,
+    "y": 920,
     "wires": []
   },
   {
@@ -517,8 +513,8 @@
     "pauseWindowMin": 10,
     "failSafeS": 1800,
     "failSafeMa": 0,
-    "x": 650,
-    "y": 890,
+    "x": 740,
+    "y": 800,
     "wires": [
       [
         "fn_bevestiging"
@@ -537,8 +533,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 900,
-    "y": 890,
+    "x": 980,
+    "y": 800,
     "wires": [
       [
         "dbg_bevestiging"
@@ -560,8 +556,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 1000,
-    "y": 970,
+    "x": 1180,
+    "y": 800,
     "wires": [],
     "statusVal": "payload.reden",
     "statusType": "auto"
@@ -582,8 +578,8 @@
     "onlyChanges": false,
     "roundValues": "no",
     "rateLimit": 0,
-    "x": 200,
-    "y": 1000,
+    "x": 150,
+    "y": 980,
     "wires": [
       [
         "fn_modus"
@@ -602,8 +598,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 450,
-    "y": 1000,
+    "x": 420,
+    "y": 980,
     "wires": [
       [
         "fn_venster"
@@ -621,8 +617,8 @@
       "peblar_write"
     ],
     "uncaught": false,
-    "x": 650,
-    "y": 1000,
+    "x": 740,
+    "y": 1040,
     "wires": [
       [
         "dbg_fout"
@@ -641,15 +637,15 @@
     "tostatus": false,
     "complete": "error",
     "targetType": "msg",
-    "x": 800,
-    "y": 1000,
+    "x": 980,
+    "y": 1040,
     "wires": []
   },
   {
     "id": "inj_laadnu_aan",
     "type": "inject",
     "z": "peblar_vrm_tab",
-    "g": "grp_aansturing",
+    "g": "grp_laadnu",
     "name": "laad nu AAN",
     "props": [
       {
@@ -662,8 +658,8 @@
     "topic": "",
     "payload": "{\"instance\": 100, \"aan\": true}",
     "payloadType": "json",
-    "x": 200,
-    "y": 1060,
+    "x": 170,
+    "y": 1190,
     "wires": [
       [
         "fn_laadnu"
@@ -674,7 +670,7 @@
     "id": "inj_laadnu_uit",
     "type": "inject",
     "z": "peblar_vrm_tab",
-    "g": "grp_aansturing",
+    "g": "grp_laadnu",
     "name": "laad nu uit",
     "props": [
       {
@@ -687,8 +683,8 @@
     "topic": "",
     "payload": "{\"instance\": 100, \"aan\": false}",
     "payloadType": "json",
-    "x": 200,
-    "y": 1110,
+    "x": 170,
+    "y": 1250,
     "wires": [
       [
         "fn_laadnu"
@@ -699,7 +695,7 @@
     "id": "fn_laadnu",
     "type": "function",
     "z": "peblar_vrm_tab",
-    "g": "grp_aansturing",
+    "g": "grp_laadnu",
     "name": "Laad nu",
     "func": "// \"Laad nu\" aan- of uitzetten via de VRM-vlag van Dynamic ESS.\n//\n// De instelling /Settings/DynamicEss/EvcsVrmFlags is een JSON-tekst met het\n// device-instance als sleutel en een bitvlag als waarde:\n//\n//   {}            niets aan de hand\n//   {\"100\": 1}    CHARGE_NOW voor lader 100\n//\n// Staat CHARGE_NOW aan, dan zet DESS zijn eigen vermogensdoel op maximaal, kiest\n// daarmee de modus Laden met factor 1.0 en stuurt dat als OMBC-instructie naar onze\n// resourcemanager. Dus: wel via de hele S2-keten, maar zonder prijsoverweging.\n// De noodteller (EVEmergencyStart) wordt erdoor geannuleerd.\n//\n// Invoer: { instance: 100, aan: true|false }\n\nconst CHARGE_NOW = 1\n\nconst p = msg.payload || {}\nconst instance = Number(p.instance)\nconst aan = Boolean(p.aan)\n\nif (!Number.isInteger(instance)) {\n  node.warn('geen geldig device-instance meegegeven: ' + JSON.stringify(p))\n  return null\n}\n\n// Bestaande vlaggen van andere laders laten staan; alleen die van ons aanpassen.\nlet vlaggen = {}\nconst vorige = flow.get('evcsVrmFlags')\nif (vorige && typeof vorige === 'object') vlaggen = Object.assign({}, vorige)\n\nif (aan) vlaggen[String(instance)] = CHARGE_NOW\nelse delete vlaggen[String(instance)]\n\nflow.set('evcsVrmFlags', vlaggen)\n\nnode.status({\n  fill: aan ? 'yellow' : 'grey',\n  shape: 'dot',\n  text: aan ? 'laad nu AAN (lader ' + instance + ')' : 'laad nu uit'\n})\n\n// De instelling is een string, geen object.\nreturn { payload: JSON.stringify(vlaggen) }\n",
     "outputs": 1,
@@ -708,30 +704,73 @@
     "finalize": "",
     "libs": [],
     "x": 430,
-    "y": 1085,
+    "y": 1220,
     "wires": [
       [
-        "out_vrmflags"
+        "exec_vrmflags"
       ]
     ]
   },
   {
-    "id": "out_vrmflags",
-    "type": "victron-output-settings",
+    "id": "exec_vrmflags",
+    "type": "exec",
     "z": "peblar_vrm_tab",
-    "g": "grp_aansturing",
-    "name": "EvcsVrmFlags",
-    "outputs": 0,
-    "client": "victron-client-id",
-    "service": "com.victronenergy.settings",
-    "path": "/Settings/DynamicEss/EvcsVrmFlags",
-    "serviceObj": null,
-    "pathObj": null,
-    "initial": null,
-    "onlyChanges": false,
-    "x": 680,
-    "y": 1085,
-    "wires": []
+    "g": "grp_laadnu",
+    "name": "EvcsVrmFlags schrijven",
+    "command": "python3 /data/node-red-peblar/bin/set-vrmflags.py",
+    "addpay": "payload",
+    "append": "",
+    "useSpawn": "false",
+    "timer": "10",
+    "winHide": false,
+    "oldrc": false,
+    "x": 700,
+    "y": 1220,
+    "wires": [
+      [
+        "dbg_laadnu"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "dbg_laadnu",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_laadnu",
+    "name": "laad nu",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 960,
+    "y": 1220,
+    "wires": [],
+    "statusVal": "payload",
+    "statusType": "auto"
+  },
+  {
+    "id": "grp_laadnu",
+    "type": "group",
+    "z": "peblar_vrm_tab",
+    "name": "Laad nu (test)",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "inj_laadnu_aan",
+      "inj_laadnu_uit",
+      "fn_laadnu",
+      "exec_vrmflags",
+      "dbg_laadnu"
+    ],
+    "x": 54,
+    "y": 1140,
+    "w": 1200,
+    "h": 160
   },
   {
     "id": "grp_venster",
@@ -758,9 +797,9 @@
       "json_herstel"
     ],
     "x": 54,
-    "y": 1099,
-    "w": 1092,
-    "h": 442
+    "y": 1340,
+    "w": 1200,
+    "h": 460
   },
   {
     "id": "cmt_venster",
@@ -769,8 +808,8 @@
     "g": "grp_venster",
     "name": "Kies een tijdsblok om binnen te laden",
     "info": "De schakelaar hieronder verschijnt in VRM en op de Remote Console, zodat je het\ntijdsblok ook zonder Node-RED kunt kiezen.\n\nEen blok kiezen zet gepland laden aan; 'niet gepland laden' zet het weer uit.\nBinnen het blok laadt hij op de ingestelde stroom (standaard 16 A), erbuiten\npauzeert hij. De beslissing valt elke minuut opnieuw.\n\nStaat de lader in VRM op Auto, dan doet dit blok niets: dan bepaalt de\nenergiemanager zelf wanneer er geladen wordt.",
-    "x": 330,
-    "y": 1140,
+    "x": 400,
+    "y": 1380,
     "wires": []
   },
   {
@@ -790,8 +829,8 @@
     "switch_1_cct_wheel": false,
     "switch_1_show_ui_input": 1,
     "switch_1_passthrough_mode": "auto_only",
-    "x": 220,
-    "y": 1210,
+    "x": 170,
+    "y": 1500,
     "wires": [
       [],
       [
@@ -816,8 +855,8 @@
     "topic": "",
     "payload": "0",
     "payloadType": "num",
-    "x": 220,
-    "y": 1270,
+    "x": 170,
+    "y": 1560,
     "wires": [
       [
         "fn_venster"
@@ -841,8 +880,8 @@
     "topic": "",
     "payload": "1",
     "payloadType": "num",
-    "x": 220,
-    "y": 1310,
+    "x": 170,
+    "y": 1610,
     "wires": [
       [
         "fn_venster"
@@ -866,8 +905,8 @@
     "topic": "",
     "payload": "2",
     "payloadType": "num",
-    "x": 220,
-    "y": 1350,
+    "x": 170,
+    "y": 1660,
     "wires": [
       [
         "fn_venster"
@@ -895,8 +934,8 @@
     "topic": "venster",
     "payload": "{\"actief\":false}",
     "payloadType": "json",
-    "x": 220,
-    "y": 1400,
+    "x": 170,
+    "y": 1710,
     "wires": [
       [
         "fn_venster"
@@ -925,8 +964,8 @@
     "topic": "tik",
     "payload": "",
     "payloadType": "date",
-    "x": 220,
-    "y": 1440,
+    "x": 170,
+    "y": 1760,
     "wires": [
       [
         "fn_venster"
@@ -946,7 +985,7 @@
     "finalize": "",
     "libs": [],
     "x": 520,
-    "y": 1310,
+    "y": 1610,
     "wires": [
       [
         "peblar_write",
@@ -969,8 +1008,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 790,
-    "y": 1380,
+    "x": 800,
+    "y": 1690,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"
@@ -983,8 +1022,8 @@
     "name": "",
     "action": "str",
     "property": "payload",
-    "x": 790,
-    "y": 1440,
+    "x": 800,
+    "y": 1560,
     "wires": [
       [
         "file_venster"
@@ -1003,8 +1042,8 @@
     "createDir": true,
     "overwriteFile": "true",
     "encoding": "none",
-    "x": 950,
-    "y": 1440,
+    "x": 1000,
+    "y": 1560,
     "wires": [
       []
     ]
@@ -1027,8 +1066,8 @@
     "topic": "",
     "payload": "",
     "payloadType": "date",
-    "x": 220,
-    "y": 1170,
+    "x": 170,
+    "y": 1430,
     "wires": [
       [
         "file_lezen"
@@ -1048,8 +1087,8 @@
     "sendError": false,
     "encoding": "none",
     "allProps": false,
-    "x": 440,
-    "y": 1170,
+    "x": 430,
+    "y": 1430,
     "wires": [
       [
         "json_herstel"
@@ -1064,8 +1103,8 @@
     "name": "",
     "action": "obj",
     "property": "payload",
-    "x": 640,
-    "y": 1170,
+    "x": 700,
+    "y": 1430,
     "wires": [
       [
         "fn_venster"

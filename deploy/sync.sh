@@ -34,7 +34,7 @@ echo "- tests draaien"
 ( cd "$HERE" && npm test >/dev/null ) || { echo "  tests falen, niets gekopieerd"; exit 1; }
 
 echo "- kopieren"
-( cd "$HERE" && tar czf - lib nodes examples package.json README.md ) \
+( cd "$HERE" && tar czf - lib nodes examples bin package.json README.md ) \
   | ssh $SSH_OPTS "$HOST" "mkdir -p $SRC && tar xzf - -C $SRC && chown -R nodered:nodered $SRC"
 
 echo "- map voor bewaarde keuzes"

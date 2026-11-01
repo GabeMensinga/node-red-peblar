@@ -220,13 +220,13 @@ nodes += [
 
 # --- groep 3: aansturing --------------------------------------------------------------
 G3 = "grp_aansturing"
+G4 = "grp_laadnu"   # de laad-nu-nodes staan hieronder, maar horen bij hun eigen groep
 nodes.append({
     "id": G3, "type": "group", "z": TAB, "name": "Aansturing van de echte lader",
     "style": {"label": True}, "nodes": [
         "lk_in_ev_control", "lk_in_instr", "fn_handbediening", "fn_modus_s2",
         "peblar_write", "fn_bevestiging", "dbg_bevestiging", "catch_fouten", "dbg_fout",
         "in_modus", "fn_modus", "lk_out_modus_antwoord",
-        "inj_laadnu_aan", "inj_laadnu_uit", "fn_laadnu", "out_vrmflags",
     ],
     "x": 54, "y": 759, "w": 1092, "h": 422,
 })
@@ -270,30 +270,45 @@ nodes += [
     # "Laad nu": zet de CHARGE_NOW-vlag van Dynamic ESS. Laadt maximaal, zonder naar
     # prijzen te kijken, maar wel via de normale S2-route - handig om te zien of de
     # hele instructieketen werkt.
-    {"id": "inj_laadnu_aan", "type": "inject", "z": TAB, "g": G3, "name": "laad nu AAN",
+    {"id": "inj_laadnu_aan", "type": "inject", "z": TAB, "g": G4, "name": "laad nu AAN",
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
      "topic": "", "payload": json.dumps({"instance": EVCS_INSTANCE, "aan": True}),
      "payloadType": "json", "x": 200, "y": 1060, "wires": [["fn_laadnu"]]},
-    {"id": "inj_laadnu_uit", "type": "inject", "z": TAB, "g": G3, "name": "laad nu uit",
+    {"id": "inj_laadnu_uit", "type": "inject", "z": TAB, "g": G4, "name": "laad nu uit",
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
      "topic": "", "payload": json.dumps({"instance": EVCS_INSTANCE, "aan": False}),
      "payloadType": "json", "x": 200, "y": 1110, "wires": [["fn_laadnu"]]},
-    function_node("fn_laadnu", "Laad nu", "laadnu", 430, 1085, 1, [["out_vrmflags"]], G3),
-    {"id": "out_vrmflags", "type": "victron-output-settings", "z": TAB, "g": G3,
-     "name": "EvcsVrmFlags", "outputs": 0, "client": "victron-client-id",
-     "service": "com.victronenergy.settings", "path": "/Settings/DynamicEss/EvcsVrmFlags",
-     "serviceObj": None, "pathObj": None, "initial": None, "onlyChanges": False,
-     "x": 680, "y": 1085, "wires": []},
+    function_node("fn_laadnu", "Laad nu", "laadnu", 420, 1210, 1, [["exec_vrmflags"]], G4),
+    # De Settings-node van Victron kent alleen een vaste lijst paden (CGwacs, LEDs,
+    # SystemSetup); /Settings/DynamicEss/EvcsVrmFlags zit daar niet bij. En het
+    # dbus-hulpprogramma leest `%{"100": 1}` als een Python-dictionary, waarna de repr
+    # ervan in de instelling belandt. Vandaar dit kleine script, dat de waarde als
+    # tekst wegschrijft.
+    {"id": "exec_vrmflags", "type": "exec", "z": TAB, "g": G4,
+     "name": "EvcsVrmFlags schrijven",
+     "command": "python3 /data/node-red-peblar/bin/set-vrmflags.py",
+     "addpay": "payload", "append": "", "useSpawn": "false", "timer": "10",
+     "winHide": False, "oldrc": False, "x": 690, "y": 1210,
+     "wires": [["dbg_laadnu"], [], []]},
+    debug_node("dbg_laadnu", "laad nu", 950, 1210, G4, status="payload"),
 ]
 
-# --- groep 4: gepland laden -----------------------------------------------------------
+# --- groep 4: laad nu -----------------------------------------------------------------
+nodes.append({
+    "id": G4, "type": "group", "z": TAB, "name": "Laad nu (test)",
+    "style": {"label": True},
+    "nodes": ["inj_laadnu_aan", "inj_laadnu_uit", "fn_laadnu", "exec_vrmflags", "dbg_laadnu"],
+    "x": 54, "y": 1139, "w": 1200, "h": 162,
+})
+
+# --- groep 5: gepland laden -----------------------------------------------------------
 # Zelfvoorzienend: de virtuele schakelaar hoort bij deze groep, zodat het tijdsblok ook
 # vanuit VRM en de Remote Console te kiezen is.
-G4 = "grp_venster"
+G5 = "grp_venster"
 VENSTERS = ["23:00-07:00", "00:00-06:00", "22:00-06:00"]
 
 nodes.append({
-    "id": G4, "type": "group", "z": TAB, "name": "Gepland laden",
+    "id": G5, "type": "group", "z": TAB, "name": "Gepland laden",
     "style": {"label": True}, "nodes": [
         "cmt_venster", "sw_venster", "inj_v0", "inj_v1", "inj_v2",
         "inj_venster_uit", "inj_minuut", "fn_venster", "dbg_venster",
@@ -303,7 +318,7 @@ nodes.append({
 })
 
 nodes += [
-    {"id": "cmt_venster", "type": "comment", "z": TAB, "g": G4,
+    {"id": "cmt_venster", "type": "comment", "z": TAB, "g": G5,
      "name": "Kies een tijdsblok om binnen te laden",
      "info": (
          "De schakelaar hieronder verschijnt in VRM en op de Remote Console, zodat je het\n"
@@ -316,7 +331,7 @@ nodes += [
      ),
      "x": 330, "y": 1140, "wires": []},
 
-    {"id": "sw_venster", "type": "victron-virtual-switch", "z": TAB, "g": G4,
+    {"id": "sw_venster", "type": "victron-virtual-switch", "z": TAB, "g": G5,
      "name": "EV Laden venster", "outputs": 2,
      "switch_1_type": 6, "switch_1_initial": 0,
      "switch_1_label": json.dumps(VENSTERS),
@@ -326,47 +341,99 @@ nodes += [
      "switch_1_passthrough_mode": "auto_only",
      "x": 220, "y": 1210, "wires": [[], ["fn_venster"]]},
 
-    {"id": "inj_v0", "type": "inject", "z": TAB, "g": G4, "name": "Venster " + VENSTERS[0],
+    {"id": "inj_v0", "type": "inject", "z": TAB, "g": G5, "name": "Venster " + VENSTERS[0],
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
      "topic": "", "payload": "0", "payloadType": "num", "x": 220, "y": 1270, "wires": [["fn_venster"]]},
-    {"id": "inj_v1", "type": "inject", "z": TAB, "g": G4, "name": "Venster " + VENSTERS[1],
+    {"id": "inj_v1", "type": "inject", "z": TAB, "g": G5, "name": "Venster " + VENSTERS[1],
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
      "topic": "", "payload": "1", "payloadType": "num", "x": 220, "y": 1310, "wires": [["fn_venster"]]},
-    {"id": "inj_v2", "type": "inject", "z": TAB, "g": G4, "name": "Venster " + VENSTERS[2],
+    {"id": "inj_v2", "type": "inject", "z": TAB, "g": G5, "name": "Venster " + VENSTERS[2],
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
      "topic": "", "payload": "2", "payloadType": "num", "x": 220, "y": 1350, "wires": [["fn_venster"]]},
-    {"id": "inj_venster_uit", "type": "inject", "z": TAB, "g": G4, "name": "niet gepland laden",
+    {"id": "inj_venster_uit", "type": "inject", "z": TAB, "g": G5, "name": "niet gepland laden",
      "props": [{"p": "payload"}, {"p": "topic", "vt": "str"}], "repeat": "", "crontab": "", "once": False,
      "topic": "venster", "payload": "{\"actief\":false}", "payloadType": "json",
      "x": 220, "y": 1400, "wires": [["fn_venster"]]},
-    {"id": "inj_minuut", "type": "inject", "z": TAB, "g": G4, "name": "elke minuut",
+    {"id": "inj_minuut", "type": "inject", "z": TAB, "g": G5, "name": "elke minuut",
      "props": [{"p": "payload"}, {"p": "topic", "vt": "str"}], "repeat": "60", "crontab": "", "once": True, "onceDelay": "20",
      "topic": "tik", "payload": "", "payloadType": "date",
      "x": 220, "y": 1440, "wires": [["fn_venster"]]},
 
     function_node("fn_venster", "Venster -> Peblar", "venster", 520, 1310, 2,
-                  [["peblar_write", "dbg_venster"], ["json_venster"]], G4),
-    debug_node("dbg_venster", "venster", 790, 1380, G4, status="payload"),
+                  [["peblar_write", "dbg_venster"], ["json_venster"]], G5),
+    debug_node("dbg_venster", "venster", 790, 1380, G5, status="payload"),
 
     # De keuze overleeft zo een herstart van Node-RED: flowcontext staat alleen in
     # geheugen, en de schakelaar in VRM zou daarna iets anders tonen dan de flow doet.
-    {"id": "json_venster", "type": "json", "z": TAB, "g": G4, "name": "",
+    {"id": "json_venster", "type": "json", "z": TAB, "g": G5, "name": "",
      "action": "str", "property": "payload", "x": 790, "y": 1440, "wires": [["file_venster"]]},
-    {"id": "file_venster", "type": "file", "z": TAB, "g": G4, "name": "keuze bewaren",
+    {"id": "file_venster", "type": "file", "z": TAB, "g": G5, "name": "keuze bewaren",
      "filename": VENSTER_BESTAND, "filenameType": "str", "appendNewline": True,
      "createDir": True, "overwriteFile": "true", "encoding": "none",
      "x": 950, "y": 1440, "wires": [[]]},
-    {"id": "inj_herstel", "type": "inject", "z": TAB, "g": G4, "name": "keuze terughalen",
+    {"id": "inj_herstel", "type": "inject", "z": TAB, "g": G5, "name": "keuze terughalen",
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": True, "onceDelay": "8",
      "topic": "", "payload": "", "payloadType": "date",
      "x": 220, "y": 1170, "wires": [["file_lezen"]]},
-    {"id": "file_lezen", "type": "file in", "z": TAB, "g": G4, "name": "bewaarde keuze",
+    {"id": "file_lezen", "type": "file in", "z": TAB, "g": G5, "name": "bewaarde keuze",
      "filename": VENSTER_BESTAND, "filenameType": "str", "format": "utf8",
      "chunk": False, "sendError": False, "encoding": "none", "allProps": False,
      "x": 440, "y": 1170, "wires": [["json_herstel"]]},
-    {"id": "json_herstel", "type": "json", "z": TAB, "g": G4, "name": "",
+    {"id": "json_herstel", "type": "json", "z": TAB, "g": G5, "name": "",
      "action": "obj", "property": "payload", "x": 640, "y": 1170, "wires": [["fn_venster"]]},
 ]
+
+
+# --- plattegrond ----------------------------------------------------------------------
+# Alle posities op een plek, zodat het overzichtelijk blijft als er iets bij komt.
+# Groepen liggen in vaste banen onder elkaar; binnen een groep staan de bronnen links,
+# de bewerkingen in het midden en de apparaten en debugs rechts.
+
+GROEPEN = {
+    G1: (40, 420),
+    G2: (500, 180),
+    G3: (720, 380),
+    G4: (1140, 160),
+    G5: (1340, 460),
+}
+
+POSITIES = {
+    # groep 1 - virtuele lader
+    "lk_in_metingen": (150, 120), "virtual_evcs": (420, 160),
+    "lk_out_ev_control": (740, 100), "dbg_ev_control": (950, 100),
+    "dbg_s2_comm": (950, 160), "fn_cem": (740, 220),
+    "s2_rm": (420, 300), "s2_ombc": (700, 380),
+    "lk_out_instr": (950, 300), "dbg_s2_instr": (950, 380),
+    "lk_in_modus_melden": (150, 380),
+    # groep 2 - metingen
+    "peblar_read": (200, 560), "fn_naar_virtueel": (500, 580),
+    "lk_out_metingen": (790, 560), "lk_out_modus": (790, 620), "dbg_peblar": (980, 560),
+    # groep 3 - aansturing
+    "lk_in_ev_control": (150, 780), "fn_handbediening": (420, 780),
+    "lk_in_instr": (150, 860), "fn_modus_s2": (420, 860),
+    "lk_out_modus_antwoord": (700, 920),
+    "in_modus": (150, 980), "fn_modus": (420, 980),
+    "peblar_write": (740, 800), "fn_bevestiging": (980, 800), "dbg_bevestiging": (1180, 800),
+    "catch_fouten": (740, 1040), "dbg_fout": (980, 1040),
+    # groep 4 - laad nu
+    "inj_laadnu_aan": (170, 1190), "inj_laadnu_uit": (170, 1250),
+    "fn_laadnu": (430, 1220), "exec_vrmflags": (700, 1220), "dbg_laadnu": (960, 1220),
+    # groep 5 - gepland laden
+    "cmt_venster": (400, 1380),
+    "inj_herstel": (170, 1430), "file_lezen": (430, 1430), "json_herstel": (700, 1430),
+    "sw_venster": (170, 1500),
+    "inj_v0": (170, 1560), "inj_v1": (170, 1610), "inj_v2": (170, 1660),
+    "inj_venster_uit": (170, 1710), "inj_minuut": (170, 1760),
+    "fn_venster": (520, 1610), "dbg_venster": (800, 1690),
+    "json_venster": (800, 1560), "file_venster": (1000, 1560),
+}
+
+for n in nodes:
+    if n["id"] in POSITIES:
+        n["x"], n["y"] = POSITIES[n["id"]]
+    if n["id"] in GROEPEN:
+        n["y"], n["h"] = GROEPEN[n["id"]]
+        n["x"], n["w"] = 54, 1200
 
 UIT.parent.mkdir(parents=True, exist_ok=True)
 UIT.write_text(json.dumps(nodes, indent=2, ensure_ascii=False) + "\n")
