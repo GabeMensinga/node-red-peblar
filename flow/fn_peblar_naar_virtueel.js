@@ -1,53 +1,72 @@
-// Peblar-status -> velden van de virtuele EVCS.
+// Peblar-status -> velden van de virtuele EV-lader.
 //
-// De virtuele lader is wat VRM en Dynamic ESS zien. Alles wat hier binnenkomt is
-// de genormaliseerde payload van de peblar-read-node; alles wat eruit gaat is het
-// invoerformaat van de Victron Virtual Device-node.
+// De virtuele lader is wat VRM en Dynamic ESS zien. Binnen komt de genormaliseerde
+// payload van peblar-read, eruit gaat het invoerformaat van de Virtual Device-node.
 //
-// Net als bij de CarData-flow sturen we ALTIJD alle velden mee, niet alleen de
-// gewijzigde: na een deploy of herstart is de flowcontext leeg en blijft het
-// apparaat anders half gevuld achter.
+// We sturen ALTIJD alle velden mee, niet alleen de gewijzigde: na een deploy of
+// herstart is de flowcontext leeg en blijft het apparaat anders half gevuld achter.
+//
+// Dat we hier ook SetCurrent en StartStop terugschrijven is geen lus: de node merkt
+// een waarde die de flow zelf zet als 'local' en stuurt die niet opnieuw naar buiten.
+// Dit is juist de terugkoppeling - VRM ziet zo wat de paal er werkelijk van maakte.
 
 const s = msg.payload || {}
 
-// Status-enum van de Victron EVCS. 0/1/2 zijn de drie die wij kunnen onderscheiden
-// uit de CP-toestand van de Peblar; de overige waarden (wachten op zon, op RFID,
-// op start) horen bij functies die wij niet gebruiken.
-const STATUS_LOSGEKOPPELD = 0
-const STATUS_VERBONDEN = 1
-const STATUS_LADEN = 2
-const STATUS_FOUT = 7
+// Status-enum van de Victron EV-lader (uit evcs.js). De Peblar meldt een CP-toestand;
+// die vertalen we. Let op: 7 is 'Low SOC', geen storing - niet voor fouten gebruiken.
+const LOSGEKOPPELD = 0   // State A: geen auto
+const VERBONDEN = 1      // State B: auto aan de kabel, niet aan het laden
+const LADEN = 2          // State C/D: laadt
+const CP_FOUT = 10       // 'CP input test error (shorted)'
 
+// De enum kent geen algemene storingswaarde. Voor State E (kortsluiting naar PE of
+// uitgeschakeld), State F (fout door de lader gemeld) en een onmeetbaar CP-signaal is
+// 10 de dichtstbijzijnde; de echte toestand zetten we in de waarschuwing, zodat je in
+// het log ziet wat de paal zelf zei.
 function status (st) {
-  if (st.fault) return STATUS_FOUT
-  if (st.charging) return STATUS_LADEN
-  if (st.connected) return STATUS_VERBONDEN
-  return STATUS_LOSGEKOPPELD
+  if (st.charging) return LADEN
+  if (st.connected) return VERBONDEN
+  if (st.fault || st.cpState === 'unknown state') {
+    node.warn('Peblar meldt ' + st.cpState + ' - doorgegeven als status ' + CP_FOUT +
+      ' (de EV-lader-enum kent geen algemene storingswaarde)')
+    return CP_FOUT
+  }
+  return LOSGEKOPPELD
 }
 
-// De paal meet per fase in mA; de EVCS verwacht ampere. We nemen de hoogste fase:
-// bij driefasig laden zijn ze vrijwel gelijk, en bij een scheve belasting is de
-// hoogste de waarde die ertoe doet.
+// De paal meet per fase in mA, de EV-lader verwacht ampere. De hoogste fase is de
+// waarde die ertoe doet: bij driefasig laden zijn ze vrijwel gelijk.
 function hoogsteStroomA (fasen) {
   const waarden = (fasen || []).filter((v) => typeof v === 'number')
-  if (waarden.length === 0) return 0
-  return Math.round((Math.max.apply(null, waarden) / 1000) * 10) / 10
+  return waarden.length === 0 ? 0 : Math.round((Math.max.apply(null, waarden) / 1000) * 10) / 10
+}
+
+function watt (v) {
+  return typeof v === 'number' ? Math.round(v) : 0
 }
 
 const velden = {
-  '/Ac/Power': s.powerW || 0,
-  '/Ac/Energy/Forward': Math.round((s.energyTotalWh || 0) / 100) / 10, // Wh -> kWh, 1 decimaal
+  '/Ac/Power': watt(s.powerW),
+  '/Ac/L1/Power': watt((s.powerPhasesW || [])[0]),
+  '/Ac/L2/Power': watt((s.powerPhasesW || [])[1]),
+  '/Ac/L3/Power': watt((s.powerPhasesW || [])[2]),
+  // De meterstand van de paal zelf is leidend; daarom staat evcs_auto_energy uit.
+  '/Ac/Energy/Forward': Math.round((s.energyTotalWh || 0) / 100) / 10,
   '/Current': hoogsteStroomA(s.currentPhasesMa),
   '/Status': status(s),
   '/SetCurrent': Math.round((s.currentLimitMa || 0) / 1000),
   '/StartStop': s.currentLimitMa > 0 ? 1 : 0,
+  // Grenzen van deze installatie: 11 kW Peblar, 6-16 A per fase. Hiermee weet VRM
+  // welke speelruimte er is in plaats van de standaard 6-32 A.
+  '/MinCurrent': 6,
+  '/MaxCurrent': 16,
   '/Connected': 1
 }
 
 node.status({
   fill: s.charging ? 'green' : (s.connected ? 'yellow' : 'grey'),
   shape: 'dot',
-  text: Math.round(velden['/Ac/Power']) + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']
+  text: velden['/Ac/Power'] + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']
 })
 
 msg.payload = velden
