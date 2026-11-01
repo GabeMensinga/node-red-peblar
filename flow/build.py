@@ -113,7 +113,9 @@ nodes += [
      "controlTypes": "OPERATION_MODE_BASED_CONTROL", "serialNumber": "",
      "manufacturer": "Peblar", "model": "Peblar Home", "firmwareVersion": "1.0.0",
      "instructionPollIntervalMs": 2000, "skipInstructionStatus": False,
-     "providesPowerMeasurement": "L1_L2_L3", "providesForecast": False},
+     # Moet overeenkomen met s2_measurement_type van de virtuele lader: die stuurt een
+     # symmetrische driefasemeting (een waarde), geen drie losse fasen.
+     "providesPowerMeasurement": "3_PHASE_SYMMETRIC", "providesForecast": False},
     {"id": "cfg_ombc", "type": "s2-ombc-config", "name": "OMBC Peblar",
      "systemDescription": json.dumps(SYSTEEMBESCHRIJVING)},
 ]

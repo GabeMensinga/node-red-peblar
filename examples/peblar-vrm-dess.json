@@ -23,7 +23,7 @@
     "firmwareVersion": "1.0.0",
     "instructionPollIntervalMs": 2000,
     "skipInstructionStatus": false,
-    "providesPowerMeasurement": "L1_L2_L3",
+    "providesPowerMeasurement": "3_PHASE_SYMMETRIC",
     "providesForecast": false
   },
   {
