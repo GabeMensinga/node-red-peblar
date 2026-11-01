@@ -1,0 +1,52 @@
+// S2-instructie van Dynamic ESS -> laadstroom voor de Peblar.
+//
+// De s2-ombc-node lost een instructie van de CEM (Dynamic ESS) op tot een
+// bedrijfsmodus plus een factor binnen het vermogensbereik van die modus. Twee
+// modi zijn er: "Standby/off" (0 W) en "Laden" (1380-3680 W per fase).
+//
+// Factor 0 = de onderkant van het bereik = 6 A, factor 1 = de bovenkant = 16 A.
+// Een EV kan niet onder 6 A per fase laden; alles daaronder is pauzeren, en dat
+// doet de modus Standby.
+
+const FASESPANNING_V = 230 // aanname; de Peblar meet de echte spanning, maar het
+// bereik in de OMBC-beschrijving is hiermee gerekend en moet er consistent mee zijn.
+
+const MIN_A = 6
+const MAX_A = 16
+
+const p = msg.payload || {}
+
+// De instructie kan de modus op verschillende manieren benoemen, afhankelijk van
+// de versie van de s2-nodes. We kijken naar het label en naar de factor.
+const label = String(p.diagnostic_label || p.operation_mode_label || p.label || '')
+const factorRuw = p.operation_mode_factor !== undefined ? p.operation_mode_factor : p.factor
+const vermogenPerFaseW = p.power_per_phase_w !== undefined ? p.power_per_phase_w : p.watts_per_phase
+
+let ampere
+
+if (/standby|off|uit/i.test(label)) {
+  ampere = 0
+} else if (typeof vermogenPerFaseW === 'number') {
+  // Absoluut vermogen meegekregen: direct omrekenen.
+  ampere = vermogenPerFaseW / FASESPANNING_V
+} else if (typeof factorRuw === 'number') {
+  const factor = Math.max(0, Math.min(1, factorRuw))
+  ampere = MIN_A + factor * (MAX_A - MIN_A)
+} else {
+  // Onbegrepen instructie: niets doen is veiliger dan gokken. De fail-safe van de
+  // schrijf-node vangt het af als er hierna lang niets meer binnenkomt.
+  node.warn('onbegrepen S2-instructie, niets geschreven: ' + JSON.stringify(p).slice(0, 200))
+  node.status({ fill: 'red', shape: 'ring', text: 'onbegrepen instructie' })
+  return null
+}
+
+const afgerond = Math.round(ampere * 10) / 10
+node.status({
+  fill: afgerond > 0 ? 'green' : 'grey',
+  shape: 'dot',
+  text: (label || 'instructie') + ' -> ' + afgerond + ' A'
+})
+
+// Het verslag van de schrijf-node gaat terug naar de S2-kant als bevestiging:
+// daar staat in of er echt geschreven is en wat de paal ervan maakte.
+return { topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }

@@ -1,0 +1,518 @@
+[
+  {
+    "id": "cfg_peblar",
+    "type": "peblar-charger",
+    "name": "Peblar",
+    "host": "192.168.88.93",
+    "useTls": false,
+    "rejectUnauthorized": true,
+    "timeoutMs": 5000,
+    "maxCurrentMa": 16000
+  },
+  {
+    "id": "cfg_rm",
+    "type": "s2-rm-config",
+    "name": "S2 RM Peblar",
+    "resourceId": "7c3f0a20-1111-4000-8000-0000000000a1",
+    "rmName": "RM: Peblar",
+    "roles": "ENERGY_CONSUMER",
+    "controlTypes": "OPERATION_MODE_BASED_CONTROL",
+    "serialNumber": "",
+    "manufacturer": "Peblar",
+    "model": "Peblar Home",
+    "firmwareVersion": "1.0.0",
+    "instructionPollIntervalMs": 2000,
+    "skipInstructionStatus": false,
+    "providesPowerMeasurement": "L1_L2_L3",
+    "providesForecast": false
+  },
+  {
+    "id": "cfg_ombc",
+    "type": "s2-ombc-config",
+    "name": "OMBC Peblar",
+    "systemDescription": "{\"operationModes\": [{\"id\": \"7c3f0a20-0000-4000-8000-000000000001\", \"diagnostic_label\": \"Standby/off\", \"power_ranges\": [{\"commodity_quantity\": \"ELECTRIC.POWER.L1\", \"start_of_range\": 0, \"end_of_range\": 0}, {\"commodity_quantity\": \"ELECTRIC.POWER.L2\", \"start_of_range\": 0, \"end_of_range\": 0}, {\"commodity_quantity\": \"ELECTRIC.POWER.L3\", \"start_of_range\": 0, \"end_of_range\": 0}], \"abnormal_condition_only\": false}, {\"id\": \"7c3f0a20-0000-4000-8000-000000000002\", \"diagnostic_label\": \"Laden\", \"power_ranges\": [{\"commodity_quantity\": \"ELECTRIC.POWER.L1\", \"start_of_range\": 1380, \"end_of_range\": 3680}, {\"commodity_quantity\": \"ELECTRIC.POWER.L2\", \"start_of_range\": 1380, \"end_of_range\": 3680}, {\"commodity_quantity\": \"ELECTRIC.POWER.L3\", \"start_of_range\": 1380, \"end_of_range\": 3680}], \"abnormal_condition_only\": false}], \"transitions\": [{\"id\": \"7c3f0a20-0000-4000-8000-000000000003\", \"from\": \"7c3f0a20-0000-4000-8000-000000000002\", \"to\": \"7c3f0a20-0000-4000-8000-000000000001\", \"abnormal_condition_only\": false, \"blocking_timers\": [], \"start_timers\": []}, {\"id\": \"7c3f0a20-0000-4000-8000-000000000004\", \"from\": \"7c3f0a20-0000-4000-8000-000000000001\", \"to\": \"7c3f0a20-0000-4000-8000-000000000002\", \"abnormal_condition_only\": false, \"blocking_timers\": [], \"start_timers\": []}], \"timers\": []}"
+  },
+  {
+    "id": "peblar_vrm_tab",
+    "type": "tab",
+    "label": "Peblar via VRM",
+    "disabled": false,
+    "info": "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\nDrie blokken:\n1. Virtuele lader - wat VRM en DESS zien, plus de S2-resourcemanager.\n2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n\nVOORDAT JE DIT AANZET:\n- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n  Zet dat pas uit als de debug-uitvoer klopt EN de Pi-service niet meer naar\n  dezelfde paal schrijft - nooit twee schrijvers tegelijk.\n"
+  },
+  {
+    "id": "grp_virtueel",
+    "type": "group",
+    "z": "peblar_vrm_tab",
+    "name": "Virtuele lader (S2 resource manager)",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "lk_in_metingen",
+      "virtual_evcs",
+      "dbg_ev_control",
+      "dbg_s2_comm",
+      "lk_out_ev_control",
+      "s2_rm",
+      "s2_ombc",
+      "dbg_s2_instr",
+      "lk_out_instr"
+    ],
+    "x": 54,
+    "y": 59,
+    "w": 1092,
+    "h": 422
+  },
+  {
+    "id": "lk_in_metingen",
+    "type": "link in",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "metingen",
+    "links": [
+      "lk_out_metingen"
+    ],
+    "x": 130,
+    "y": 160,
+    "wires": [
+      [
+        "virtual_evcs"
+      ]
+    ]
+  },
+  {
+    "id": "virtual_evcs",
+    "type": "victron-virtual",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "Peblar EVCS (S2 RM)",
+    "device": "evcs",
+    "outputs": 2,
+    "default_values": true,
+    "enable_s2support": true,
+    "s2_measurement_type": "3_PHASE_SYMMETRIC",
+    "evcs_position": 0,
+    "evcs_nrofphases": 3,
+    "evcs_phasesetting": 1,
+    "evcs_auto_energy": true,
+    "evcs_charging_control": true,
+    "evcs_auto_session": true,
+    "x": 360,
+    "y": 160,
+    "wires": [
+      [
+        "lk_out_ev_control",
+        "dbg_ev_control"
+      ],
+      [
+        "s2_rm",
+        "dbg_s2_comm"
+      ]
+    ]
+  },
+  {
+    "id": "lk_out_ev_control",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "EV: control",
+    "mode": "link",
+    "links": [
+      "lk_in_ev_control"
+    ],
+    "x": 650,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "dbg_ev_control",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "EV: control",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 870,
+    "y": 120,
+    "wires": [],
+    "statusVal": "payload",
+    "statusType": "auto"
+  },
+  {
+    "id": "dbg_s2_comm",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "S2: communication",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 890,
+    "y": 200,
+    "wires": [],
+    "statusVal": "payload.command",
+    "statusType": "auto"
+  },
+  {
+    "id": "s2_rm",
+    "type": "s2-rm",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "S2: Peblar EVCS",
+    "rmConfig": "cfg_rm",
+    "cem": "",
+    "x": 360,
+    "y": 340,
+    "wires": [
+      [
+        "virtual_evcs"
+      ],
+      [
+        "s2_ombc"
+      ]
+    ]
+  },
+  {
+    "id": "s2_ombc",
+    "type": "s2-ombc",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "",
+    "ombcConfig": "cfg_ombc",
+    "x": 620,
+    "y": 400,
+    "wires": [
+      [
+        "lk_out_instr",
+        "dbg_s2_instr"
+      ],
+      [
+        "s2_rm"
+      ]
+    ]
+  },
+  {
+    "id": "lk_out_instr",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "S2: instructies",
+    "mode": "link",
+    "links": [
+      "lk_in_instr"
+    ],
+    "x": 650,
+    "y": 340,
+    "wires": []
+  },
+  {
+    "id": "dbg_s2_instr",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "S2 instructions",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 880,
+    "y": 400,
+    "wires": [],
+    "statusVal": "payload",
+    "statusType": "auto"
+  },
+  {
+    "id": "grp_metingen",
+    "type": "group",
+    "z": "peblar_vrm_tab",
+    "name": "Metingen van de echte lader",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "peblar_read",
+      "fn_naar_virtueel",
+      "lk_out_metingen",
+      "dbg_peblar"
+    ],
+    "x": 54,
+    "y": 519,
+    "w": 1092,
+    "h": 202
+  },
+  {
+    "id": "peblar_read",
+    "type": "peblar-read",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "Peblar: status elke 10 s",
+    "charger": "cfg_peblar",
+    "resource": "state",
+    "intervalS": 10,
+    "x": 230,
+    "y": 600,
+    "wires": [
+      [
+        "fn_naar_virtueel",
+        "dbg_peblar"
+      ]
+    ]
+  },
+  {
+    "id": "fn_naar_virtueel",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "Peblar -> virtuele lader",
+    "func": "// Peblar-status -> velden van de virtuele EVCS.\n//\n// De virtuele lader is wat VRM en Dynamic ESS zien. Alles wat hier binnenkomt is\n// de genormaliseerde payload van de peblar-read-node; alles wat eruit gaat is het\n// invoerformaat van de Victron Virtual Device-node.\n//\n// Net als bij de CarData-flow sturen we ALTIJD alle velden mee, niet alleen de\n// gewijzigde: na een deploy of herstart is de flowcontext leeg en blijft het\n// apparaat anders half gevuld achter.\n\nconst s = msg.payload || {}\n\n// Status-enum van de Victron EVCS. 0/1/2 zijn de drie die wij kunnen onderscheiden\n// uit de CP-toestand van de Peblar; de overige waarden (wachten op zon, op RFID,\n// op start) horen bij functies die wij niet gebruiken.\nconst STATUS_LOSGEKOPPELD = 0\nconst STATUS_VERBONDEN = 1\nconst STATUS_LADEN = 2\nconst STATUS_FOUT = 7\n\nfunction status (st) {\n  if (st.fault) return STATUS_FOUT\n  if (st.charging) return STATUS_LADEN\n  if (st.connected) return STATUS_VERBONDEN\n  return STATUS_LOSGEKOPPELD\n}\n\n// De paal meet per fase in mA; de EVCS verwacht ampere. We nemen de hoogste fase:\n// bij driefasig laden zijn ze vrijwel gelijk, en bij een scheve belasting is de\n// hoogste de waarde die ertoe doet.\nfunction hoogsteStroomA (fasen) {\n  const waarden = (fasen || []).filter((v) => typeof v === 'number')\n  if (waarden.length === 0) return 0\n  return Math.round((Math.max.apply(null, waarden) / 1000) * 10) / 10\n}\n\nconst velden = {\n  '/Ac/Power': s.powerW || 0,\n  '/Ac/Energy/Forward': Math.round((s.energyTotalWh || 0) / 100) / 10, // Wh -> kWh, 1 decimaal\n  '/Current': hoogsteStroomA(s.currentPhasesMa),\n  '/Status': status(s),\n  '/SetCurrent': Math.round((s.currentLimitMa || 0) / 1000),\n  '/StartStop': s.currentLimitMa > 0 ? 1 : 0,\n  '/Connected': 1\n}\n\nnode.status({\n  fill: s.charging ? 'green' : (s.connected ? 'yellow' : 'grey'),\n  shape: 'dot',\n  text: Math.round(velden['/Ac/Power']) + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']\n})\n\nmsg.payload = velden\nreturn msg\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 560,
+    "y": 600,
+    "wires": [
+      [
+        "lk_out_metingen"
+      ]
+    ]
+  },
+  {
+    "id": "lk_out_metingen",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "metingen",
+    "mode": "link",
+    "links": [
+      "lk_in_metingen"
+    ],
+    "x": 830,
+    "y": 600,
+    "wires": []
+  },
+  {
+    "id": "dbg_peblar",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "Peblar: status",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 830,
+    "y": 670,
+    "wires": [],
+    "statusVal": "payload.cpState",
+    "statusType": "auto"
+  },
+  {
+    "id": "grp_aansturing",
+    "type": "group",
+    "z": "peblar_vrm_tab",
+    "name": "Aansturing van de echte lader",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "lk_in_ev_control",
+      "lk_in_instr",
+      "fn_handbediening",
+      "fn_modus",
+      "peblar_write",
+      "fn_bevestiging",
+      "dbg_bevestiging",
+      "catch_fouten",
+      "dbg_fout"
+    ],
+    "x": 54,
+    "y": 759,
+    "w": 1092,
+    "h": 302
+  },
+  {
+    "id": "lk_in_ev_control",
+    "type": "link in",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "handbediening",
+    "links": [
+      "lk_out_ev_control"
+    ],
+    "x": 130,
+    "y": 840,
+    "wires": [
+      [
+        "fn_handbediening"
+      ]
+    ]
+  },
+  {
+    "id": "lk_in_instr",
+    "type": "link in",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "S2-instructies",
+    "links": [
+      "lk_out_instr"
+    ],
+    "x": 130,
+    "y": 940,
+    "wires": [
+      [
+        "fn_modus"
+      ]
+    ]
+  },
+  {
+    "id": "fn_handbediening",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Handbediening -> Peblar",
+    "func": "// Handbediening vanuit VRM -> Peblar.\n//\n// De virtuele EVCS geeft op zijn eerste uitgang door wat VRM of de Remote Console\n// aan de lader vraagt: starten/stoppen en een laadstroom. Dat vertalen we naar wat\n// de peblar-write-node verwacht.\n//\n// Dit is het pad voor als JIJ aan de knop draait. Dynamic ESS loopt via de\n// S2-instructies, een eigen functienode verderop.\n\nconst p = msg.payload\n\n// De Virtual Device-node meldt een wijziging als { path, value } of als een object\n// met de paden erin. Beide vormen afvangen, zodat dit blijft werken als de node\n// van vorm verandert.\nfunction lees (naam) {\n  if (!p || typeof p !== 'object') return undefined\n  if (p.path !== undefined) return String(p.path).endsWith(naam) ? p.value : undefined\n  if (p[naam] !== undefined) return p[naam]\n  if (p['/' + naam] !== undefined) return p['/' + naam]\n  return undefined\n}\n\nconst startStop = lees('StartStop')\nconst setCurrent = lees('SetCurrent')\n\nif (startStop === undefined && setCurrent === undefined) return null // niets voor ons\n\n// Stoppen wint van een stroomwaarde: staat StartStop op 0, dan pauzeren we,\n// ongeacht welke stroom er verder is doorgegeven.\nif (startStop !== undefined && Number(startStop) === 0) {\n  node.status({ fill: 'blue', shape: 'ring', text: 'handbediening: pauze' })\n  return { topic: 'handbediening', payload: { pause: true } }\n}\n\nif (setCurrent !== undefined) {\n  const ampere = Number(setCurrent)\n  node.status({ fill: 'blue', shape: 'dot', text: 'handbediening: ' + ampere + ' A' })\n  return { topic: 'handbediening', payload: { currentA: ampere } }\n}\n\n// StartStop = 1 zonder stroomwaarde: laat de paal op zijn huidige limiet lopen,\n// maar zorg dat hij in elk geval niet meer gepauzeerd staat.\nnode.status({ fill: 'blue', shape: 'dot', text: 'handbediening: start' })\nreturn { topic: 'handbediening', payload: { currentA: 6 } }\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 840,
+    "wires": [
+      [
+        "peblar_write"
+      ]
+    ]
+  },
+  {
+    "id": "fn_modus",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Modus -> Peblar",
+    "func": "// S2-instructie van Dynamic ESS -> laadstroom voor de Peblar.\n//\n// De s2-ombc-node lost een instructie van de CEM (Dynamic ESS) op tot een\n// bedrijfsmodus plus een factor binnen het vermogensbereik van die modus. Twee\n// modi zijn er: \"Standby/off\" (0 W) en \"Laden\" (1380-3680 W per fase).\n//\n// Factor 0 = de onderkant van het bereik = 6 A, factor 1 = de bovenkant = 16 A.\n// Een EV kan niet onder 6 A per fase laden; alles daaronder is pauzeren, en dat\n// doet de modus Standby.\n\nconst FASESPANNING_V = 230 // aanname; de Peblar meet de echte spanning, maar het\n// bereik in de OMBC-beschrijving is hiermee gerekend en moet er consistent mee zijn.\n\nconst MIN_A = 6\nconst MAX_A = 16\n\nconst p = msg.payload || {}\n\n// De instructie kan de modus op verschillende manieren benoemen, afhankelijk van\n// de versie van de s2-nodes. We kijken naar het label en naar de factor.\nconst label = String(p.diagnostic_label || p.operation_mode_label || p.label || '')\nconst factorRuw = p.operation_mode_factor !== undefined ? p.operation_mode_factor : p.factor\nconst vermogenPerFaseW = p.power_per_phase_w !== undefined ? p.power_per_phase_w : p.watts_per_phase\n\nlet ampere\n\nif (/standby|off|uit/i.test(label)) {\n  ampere = 0\n} else if (typeof vermogenPerFaseW === 'number') {\n  // Absoluut vermogen meegekregen: direct omrekenen.\n  ampere = vermogenPerFaseW / FASESPANNING_V\n} else if (typeof factorRuw === 'number') {\n  const factor = Math.max(0, Math.min(1, factorRuw))\n  ampere = MIN_A + factor * (MAX_A - MIN_A)\n} else {\n  // Onbegrepen instructie: niets doen is veiliger dan gokken. De fail-safe van de\n  // schrijf-node vangt het af als er hierna lang niets meer binnenkomt.\n  node.warn('onbegrepen S2-instructie, niets geschreven: ' + JSON.stringify(p).slice(0, 200))\n  node.status({ fill: 'red', shape: 'ring', text: 'onbegrepen instructie' })\n  return null\n}\n\nconst afgerond = Math.round(ampere * 10) / 10\nnode.status({\n  fill: afgerond > 0 ? 'green' : 'grey',\n  shape: 'dot',\n  text: (label || 'instructie') + ' -> ' + afgerond + ' A'\n})\n\n// Het verslag van de schrijf-node gaat terug naar de S2-kant als bevestiging:\n// daar staat in of er echt geschreven is en wat de paal ervan maakte.\nreturn { topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 940,
+    "wires": [
+      [
+        "peblar_write"
+      ]
+    ]
+  },
+  {
+    "id": "peblar_write",
+    "type": "peblar-write",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Peblar: laadstroom zetten",
+    "charger": "cfg_peblar",
+    "action": "current",
+    "unit": "mA",
+    "dryRun": true,
+    "writeThresholdMa": 500,
+    "maxCurrentMa": 0,
+    "minStartMa": 6000,
+    "maxPauses": 3,
+    "pauseWindowMin": 10,
+    "failSafeS": 1800,
+    "failSafeMa": 0,
+    "x": 650,
+    "y": 890,
+    "wires": [
+      [
+        "fn_bevestiging"
+      ]
+    ]
+  },
+  {
+    "id": "fn_bevestiging",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Bevestiging op terugkoppeling",
+    "func": "// Terugkoppeling van de Peblar -> S2.\n//\n// De schrijf-node levert een verslag: is er geschreven, wat was het doel, wat was\n// de vorige waarde, en waarom er eventueel niets gebeurde (drempel, pauzelimiet,\n// dry-run). Dat is precies wat je wilt weten voordat je tegen de CEM zegt dat een\n// instructie is uitgevoerd.\n//\n// Zolang de schrijf-node in dry-run staat, melden we dat expliciet: dan is er niets\n// naar de paal gegaan en zou \"uitgevoerd\" een leugen zijn.\n\nconst r = msg.payload || {}\n\nconst uitgevoerd = Boolean(r.written)\nconst reden = r.reason || ''\n\nnode.status({\n  fill: uitgevoerd ? 'green' : (r.dryRun ? 'blue' : 'yellow'),\n  shape: uitgevoerd ? 'dot' : 'ring',\n  text: (r.dryRun ? 'dry-run: ' : '') + (r.targetMa !== undefined ? r.targetMa + ' mA' : '') + (reden ? ' · ' + reden : '')\n})\n\nreturn {\n  topic: 'bevestiging',\n  payload: {\n    uitgevoerd,\n    dryRun: Boolean(r.dryRun),\n    gevraagdMa: r.requestedMa,\n    doelMa: r.targetMa,\n    vorigeMa: r.previousMa,\n    pauze: Boolean(r.pause),\n    reden\n  }\n}\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 900,
+    "y": 890,
+    "wires": [
+      [
+        "dbg_bevestiging"
+      ]
+    ]
+  },
+  {
+    "id": "dbg_bevestiging",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Bevestiging",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1000,
+    "y": 970,
+    "wires": [],
+    "statusVal": "payload.reden",
+    "statusType": "auto"
+  },
+  {
+    "id": "catch_fouten",
+    "type": "catch",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "fouten",
+    "scope": [
+      "peblar_read",
+      "peblar_write"
+    ],
+    "uncaught": false,
+    "x": 650,
+    "y": 1000,
+    "wires": [
+      [
+        "dbg_fout"
+      ]
+    ]
+  },
+  {
+    "id": "dbg_fout",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "fout",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "error",
+    "targetType": "msg",
+    "x": 800,
+    "y": 1000,
+    "wires": []
+  }
+]
