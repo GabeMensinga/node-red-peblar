@@ -16,6 +16,7 @@ TAB = "peblar_vrm_tab"
 # Installatiegegevens. Pas deze aan als je opstelling anders is.
 PEBLAR_HOST = "192.168.88.93"
 MAX_STROOM_MA = 16000          # 11 kW Peblar: 16 A per fase
+EVCS_INSTANCE = 100            # device-instance van de virtuele lader (zie VRM-modus lezen)
 MIN_STROOM_A = 6               # ondergrens van de laadstandaard
 FASES = 3
 FASESPANNING_V = 230           # moet overeenkomen met fn_modus_naar_peblar.js
@@ -225,8 +226,9 @@ nodes.append({
         "lk_in_ev_control", "lk_in_instr", "fn_handbediening", "fn_modus_s2",
         "peblar_write", "fn_bevestiging", "dbg_bevestiging", "catch_fouten", "dbg_fout",
         "in_modus", "fn_modus", "lk_out_modus_antwoord",
+        "inj_laadnu_aan", "inj_laadnu_uit", "fn_laadnu", "out_vrmflags",
     ],
-    "x": 54, "y": 759, "w": 1092, "h": 362,
+    "x": 54, "y": 759, "w": 1092, "h": 422,
 })
 
 nodes += [
@@ -264,6 +266,24 @@ nodes += [
      "scope": ["peblar_read", "peblar_write"], "uncaught": False,
      "x": 650, "y": 1000, "wires": [["dbg_fout"]]},
     debug_node("dbg_fout", "fout", 800, 1000, G3, veld="error"),
+
+    # "Laad nu": zet de CHARGE_NOW-vlag van Dynamic ESS. Laadt maximaal, zonder naar
+    # prijzen te kijken, maar wel via de normale S2-route - handig om te zien of de
+    # hele instructieketen werkt.
+    {"id": "inj_laadnu_aan", "type": "inject", "z": TAB, "g": G3, "name": "laad nu AAN",
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "topic": "", "payload": json.dumps({"instance": EVCS_INSTANCE, "aan": True}),
+     "payloadType": "json", "x": 200, "y": 1060, "wires": [["fn_laadnu"]]},
+    {"id": "inj_laadnu_uit", "type": "inject", "z": TAB, "g": G3, "name": "laad nu uit",
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "topic": "", "payload": json.dumps({"instance": EVCS_INSTANCE, "aan": False}),
+     "payloadType": "json", "x": 200, "y": 1110, "wires": [["fn_laadnu"]]},
+    function_node("fn_laadnu", "Laad nu", "laadnu", 430, 1085, 1, [["out_vrmflags"]], G3),
+    {"id": "out_vrmflags", "type": "victron-output-settings", "z": TAB, "g": G3,
+     "name": "EvcsVrmFlags", "outputs": 0, "client": "victron-client-id",
+     "service": "com.victronenergy.settings", "path": "/Settings/DynamicEss/EvcsVrmFlags",
+     "serviceObj": None, "pathObj": None, "initial": None, "onlyChanges": False,
+     "x": 680, "y": 1085, "wires": []},
 ]
 
 # --- groep 4: gepland laden -----------------------------------------------------------
