@@ -200,18 +200,19 @@ G3 = "grp_aansturing"
 nodes.append({
     "id": G3, "type": "group", "z": TAB, "name": "Aansturing van de echte lader",
     "style": {"label": True}, "nodes": [
-        "lk_in_ev_control", "lk_in_instr", "fn_handbediening", "fn_modus",
+        "lk_in_ev_control", "lk_in_instr", "fn_handbediening", "fn_modus_s2",
         "peblar_write", "fn_bevestiging", "dbg_bevestiging", "catch_fouten", "dbg_fout",
+        "in_modus", "fn_modus",
     ],
-    "x": 54, "y": 759, "w": 1092, "h": 302,
+    "x": 54, "y": 759, "w": 1092, "h": 362,
 })
 
 nodes += [
     link_in("lk_in_ev_control", "handbediening", 130, 840, G3, ["lk_out_ev_control"], [["fn_handbediening"]]),
-    link_in("lk_in_instr", "S2-instructies", 130, 940, G3, ["lk_out_instr"], [["fn_modus"]]),
+    link_in("lk_in_instr", "S2-instructies", 130, 940, G3, ["lk_out_instr"], [["fn_modus_s2"]]),
     function_node("fn_handbediening", "Handbediening -> Peblar", "handbediening",
                   360, 840, 1, [["peblar_write"]], G3),
-    function_node("fn_modus", "S2-instructie -> Peblar", "modus_naar_peblar",
+    function_node("fn_modus_s2", "S2-instructie -> Peblar", "modus_naar_peblar",
                   360, 940, 1, [["peblar_write"]], G3),
     {"id": "peblar_write", "type": "peblar-write", "z": TAB, "g": G3,
      "name": "Peblar: laadstroom zetten", "charger": "cfg_peblar", "action": "current",
@@ -222,6 +223,17 @@ nodes += [
     function_node("fn_bevestiging", "Bevestiging op terugkoppeling", "bevestiging",
                   900, 890, 1, [["dbg_bevestiging"]], G3),
     debug_node("dbg_bevestiging", "Bevestiging", 1000, 970, G3, status="payload.reden"),
+    # Leest de modus van onze eigen virtuele lader. Service en pad moeten een keer
+    # gekozen worden in de node: het device-instance verschilt per installatie en
+    # verandert als je deze flow opnieuw importeert.
+    {"id": "in_modus", "type": "victron-input-evcharger", "z": TAB, "g": G3,
+     "name": "VRM-modus lezen", "outputs": 1, "client": "victron-client-id",
+     "service": "", "path": "/Mode", "serviceObj": None, "pathObj": None,
+     "initial": None, "onlyChanges": False, "roundValues": "no", "rateLimit": 0,
+     "x": 200, "y": 1000, "wires": [["fn_modus"]]},
+    function_node("fn_modus", "Modus onthouden", "modus_onthouden", 450, 1000, 1,
+                  [["fn_venster"]], G3),
+
     {"id": "catch_fouten", "type": "catch", "z": TAB, "g": G3, "name": "fouten",
      "scope": ["peblar_read", "peblar_write"], "uncaught": False,
      "x": 650, "y": 1000, "wires": [["dbg_fout"]]},

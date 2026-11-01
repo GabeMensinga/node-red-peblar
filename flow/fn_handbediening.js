@@ -26,8 +26,13 @@ switch (pad) {
   default: return null // AutoStart, EnableDisplay, Min/MaxCurrent: niets mee te doen
 }
 context.set('stand', stand)
-// Delen met de vensternode: die moet zwijgen zodra VRM op Auto staat.
-flow.set('evMode', stand.mode)
+
+// De modus die de leesnode 'VRM-modus lezen' bijhoudt is leidend: die kent hem ook
+// na een herstart, terwijl wij hem alleen horen als hij verandert. Zolang die node
+// nog niets heeft gemeld vallen we terug op wat we zelf gezien hebben.
+const uitLezing = flow.get('evMode')
+if (uitLezing === undefined || uitLezing === null) flow.set('evMode', stand.mode)
+else stand.mode = Number(uitLezing)
 
 // Elke modus heeft zijn eigen stuurder. Alleen in Handmatig zijn wij het.
 //   Automatisch    -> Dynamic ESS, via de S2-instructies
