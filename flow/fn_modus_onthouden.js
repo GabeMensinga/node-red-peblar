@@ -18,7 +18,8 @@ flow.set('evMode', waarde)
 
 node.status({ fill: 'blue', shape: 'dot', text: MODI[waarde] })
 
-// Alleen doorgeven als het echt verandert, zodat de vensternode meteen opnieuw
-// beslist in plaats van tot de volgende minuut te wachten.
+// Bij een echte wijziging de vensternode aanstoten, zodat die meteen opnieuw
+// beslist in plaats van tot de volgende minuut te wachten. Hij verwacht een tik,
+// geen nieuwe instelling - de modus leest hij zelf uit de flowcontext.
 if (Number(vorige) === waarde) return null
-return { topic: 'modus', payload: { modus: waarde, naam: MODI[waarde] } }
+return { topic: 'tik', payload: Date.now() }
