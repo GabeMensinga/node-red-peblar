@@ -186,6 +186,7 @@
     "z": "peblar_vrm_tab",
     "g": "grp_virtueel",
     "name": "",
+    "version": "0.9.7",
     "ombcConfig": "cfg_ombc",
     "x": 620,
     "y": 400,

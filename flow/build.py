@@ -174,8 +174,11 @@ nodes += [
     {"id": "s2_rm", "type": "s2-rm", "z": TAB, "g": G1, "name": "S2: Peblar EV-lader",
      "rmConfig": "cfg_rm", "cem": "", "x": 360, "y": 340,
      "wires": [["virtual_evcs"], ["s2_ombc"]]},
+    # `version` bepaalt het gedrag van de node. Node-RED vult defaults NIET aan bij
+    # een import, dus zonder dit veld valt hij terug op oud gedrag: een ModeRequest
+    # met lege payload in plaats van { message, modes }.
     {"id": "s2_ombc", "type": "s2-ombc", "z": TAB, "g": G1, "name": "",
-     "ombcConfig": "cfg_ombc", "x": 620, "y": 400,
+     "version": "0.9.7", "ombcConfig": "cfg_ombc", "x": 620, "y": 400,
      "wires": [["lk_out_instr", "dbg_s2_instr"], ["s2_rm"]]},
     link_out("lk_out_instr", "S2: instructies", 650, 340, G1, ["lk_in_instr"]),
     debug_node("dbg_s2_instr", "S2 instructions", 880, 400, G1, status="payload"),
