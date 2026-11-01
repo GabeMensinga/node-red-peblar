@@ -29,7 +29,10 @@ RESOURCE_ID = "7c3f0a20-1111-4000-8000-0000000000a1"
 
 
 def fn(naam: str) -> str:
-    return (HERE / f"fn_{naam}.js").read_text()
+    """Leest een functiebestand en vult de modus-id's in, zodat de code en de
+    systeembeschrijving nooit uit elkaar kunnen lopen."""
+    tekst = (HERE / f"fn_{naam}.js").read_text()
+    return tekst.replace("__MODE_STANDBY__", MODE_STANDBY).replace("__MODE_LADEN__", MODE_LADEN)
 
 
 def vermogensbereik(min_w: int, max_w: int) -> list:

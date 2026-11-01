@@ -14,17 +14,23 @@ const FASESPANNING_V = 230 // aanname; de Peblar meet de echte spanning, maar he
 const MIN_A = 6
 const MAX_A = 16
 
+// De modus-id's uit onze eigen systeembeschrijving. Hierop matchen in plaats van op
+// het label: een OMBCInstruction draagt een operation_mode_id en een factor, en het
+// label hoeft er niet bij te zitten. Voor een vaste modus als Standby stuurt de CEM
+// factor 1.0 - lezen we dan alleen de factor, dan wordt 'uit' juist voluit laden.
+const MODE_STANDBY = '__MODE_STANDBY__'
+const MODE_LADEN = '__MODE_LADEN__'
+
 const p = msg.payload || {}
 
-// De instructie kan de modus op verschillende manieren benoemen, afhankelijk van
-// de versie van de s2-nodes. We kijken naar het label en naar de factor.
+const modusId = String(p.operation_mode_id || p.operationModeId || p.mode_id || '')
 const label = String(p.diagnostic_label || p.operation_mode_label || p.label || '')
 const factorRuw = p.operation_mode_factor !== undefined ? p.operation_mode_factor : p.factor
 const vermogenPerFaseW = p.power_per_phase_w !== undefined ? p.power_per_phase_w : p.watts_per_phase
 
 let ampere
 
-if (/standby|off|uit/i.test(label)) {
+if (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label))) {
   ampere = 0
 } else if (typeof vermogenPerFaseW === 'number') {
   // Absoluut vermogen meegekregen: direct omrekenen.
@@ -38,6 +44,11 @@ if (/standby|off|uit/i.test(label)) {
   node.warn('onbegrepen S2-instructie, niets geschreven: ' + JSON.stringify(p).slice(0, 200))
   node.status({ fill: 'red', shape: 'ring', text: 'onbegrepen instructie' })
   return null
+}
+
+if (modusId !== '' && modusId !== MODE_STANDBY && modusId !== MODE_LADEN) {
+  node.warn('onbekende modus-id ' + modusId + ' - behandeld als ' + Math.round(ampere * 10) / 10 +
+    ' A. Klopt de systeembeschrijving in de s2-ombc-config nog met deze flow?')
 }
 
 const afgerond = Math.round(ampere * 10) / 10
