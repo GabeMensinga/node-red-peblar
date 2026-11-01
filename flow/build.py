@@ -129,6 +129,13 @@ nodes.append({
         "- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n"
         "  Zet dat pas uit als de debug-uitvoer klopt EN de Pi-service niet meer naar\n"
         "  dezelfde paal schrijft - nooit twee schrijvers tegelijk.\n"
+        "\n"
+        "AANPASSEN VOOR JOUW INSTALLATIE:\n"
+        "- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n"
+        "  systemen hetzelfde id gebruiken; genereer een eigen UUID.\n"
+        "- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n"
+        "  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n"
+        "- de drie laadvensters en de naam van de schakelaar in de venstergroep.\n"
     ),
 })
 
@@ -221,35 +228,66 @@ nodes += [
 ]
 
 # --- groep 4: laadvenster -------------------------------------------------------------
+# Zelfvoorzienend: de virtuele schakelaar zit hier, niet meer in een aparte tab. De
+# opties en hun volgorde zijn overgenomen uit de oude tab "Peblar venster", zodat de
+# schakelaar in VRM hetzelfde heet en dezelfde keuzes toont.
 G4 = "grp_venster"
+VENSTERS = ["23:00-07:00", "00:00-06:00", "22:00-06:00"]
+
 nodes.append({
     "id": G4, "type": "group", "z": TAB, "name": "Laadvenster (tijdelijk, tot DESS stuurt)",
-    "style": {"label": True}, "nodes": ["inj_minuut", "lk_in_venster", "fn_venster", "dbg_venster", "cmt_venster"],
-    "x": 54, "y": 1099, "w": 1092, "h": 242,
+    "style": {"label": True}, "nodes": [
+        "cmt_venster", "sw_venster", "inj_v0", "inj_v1", "inj_v2",
+        "inj_venster_uit", "inj_minuut", "fn_venster", "dbg_venster",
+    ],
+    "x": 54, "y": 1099, "w": 1092, "h": 382,
 })
 
 nodes += [
     {"id": "cmt_venster", "type": "comment", "z": TAB, "g": G4,
-     "name": "Voed dit met je bestaande schakelaar en vensterknoppen",
+     "name": "Vervangt de oude tab 'Peblar venster' - zet die uit",
      "info": (
-         "Zet in je tab 'Peblar venster' een link out achter de schakelaar en de drie\n"
-         "vensterknoppen, en wijs die naar de link in hiernaast.\n\n"
-         "Verwacht wordt:\n"
-         "  { van: '23:00', tot: '07:00' }   een venster\n"
-         "  { actief: true }                 aan/uit (of een kaal getal met 'venster' in de topic)\n"
-         "  { stroomA: 10 }                  laadstroom binnen het venster\n\n"
-         "De node beslist elke minuut opnieuw en schrijft alleen als het besluit verandert.\n"
-         "Staat de lader in VRM op Auto, dan houdt het venster zich stil: dan stuurt DESS."
+         "De schakelaar hieronder is dezelfde als die in de oude tab stond: hij verschijnt\n"
+         "in VRM en op de Remote Console onder 'Autolader' als 'EV-laden Tijdsblok'.\n\n"
+         "LET OP: laat die oude tab niet tegelijk aan staan. Twee virtuele schakelaars met\n"
+         "dezelfde naam geven twee apparaten op D-Bus.\n\n"
+         "Kiezen van een blok zet het venster aan; 'venster uit' schakelt het weer uit.\n"
+         "Binnen het venster laadt hij op de ingestelde stroom (standaard 16 A), erbuiten\n"
+         "pauzeert hij. Staat de lader in VRM op Auto, dan zwijgt het venster: dan stuurt DESS."
      ),
-     "x": 320, "y": 1140, "wires": []},
+     "x": 330, "y": 1140, "wires": []},
+
+    {"id": "sw_venster", "type": "victron-virtual-switch", "z": TAB, "g": G4,
+     "name": "EV Laden venster", "outputs": 2,
+     "switch_1_type": 6, "switch_1_initial": 0,
+     "switch_1_label": json.dumps(VENSTERS),
+     "switch_1_customname": "EV-laden Tijdsblok", "switch_1_group": "Autolader",
+     "switch_1_include_measurement": False, "switch_1_rgb_color_wheel": False,
+     "switch_1_cct_wheel": False, "switch_1_show_ui_input": 1,
+     "switch_1_passthrough_mode": "auto_only",
+     "x": 220, "y": 1210, "wires": [[], ["fn_venster"]]},
+
+    {"id": "inj_v0", "type": "inject", "z": TAB, "g": G4, "name": "Venster " + VENSTERS[0],
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "topic": "", "payload": "0", "payloadType": "num", "x": 220, "y": 1270, "wires": [["fn_venster"]]},
+    {"id": "inj_v1", "type": "inject", "z": TAB, "g": G4, "name": "Venster " + VENSTERS[1],
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "topic": "", "payload": "1", "payloadType": "num", "x": 220, "y": 1310, "wires": [["fn_venster"]]},
+    {"id": "inj_v2", "type": "inject", "z": TAB, "g": G4, "name": "Venster " + VENSTERS[2],
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "topic": "", "payload": "2", "payloadType": "num", "x": 220, "y": 1350, "wires": [["fn_venster"]]},
+    {"id": "inj_venster_uit", "type": "inject", "z": TAB, "g": G4, "name": "venster uit",
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "topic": "venster", "payload": "{\"actief\":false}", "payloadType": "json",
+     "x": 220, "y": 1400, "wires": [["fn_venster"]]},
     {"id": "inj_minuut", "type": "inject", "z": TAB, "g": G4, "name": "elke minuut",
      "props": [{"p": "payload"}], "repeat": "60", "crontab": "", "once": True, "onceDelay": "20",
      "topic": "tik", "payload": "", "payloadType": "date",
-     "x": 200, "y": 1210, "wires": [["fn_venster"]]},
-    link_in("lk_in_venster", "venster-instelling", 200, 1270, G4, [], [["fn_venster"]]),
-    function_node("fn_venster", "Venster -> Peblar", "venster", 460, 1240, 1,
+     "x": 220, "y": 1440, "wires": [["fn_venster"]]},
+
+    function_node("fn_venster", "Venster -> Peblar", "venster", 520, 1310, 1,
                   [["peblar_write", "dbg_venster"]], G4),
-    debug_node("dbg_venster", "venster", 740, 1300, G4, status="payload"),
+    debug_node("dbg_venster", "venster", 790, 1380, G4, status="payload"),
 ]
 
 UIT.parent.mkdir(parents=True, exist_ok=True)

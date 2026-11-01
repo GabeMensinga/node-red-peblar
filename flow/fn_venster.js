@@ -4,10 +4,19 @@
 // tegenwerkend: DESS plant zelf de goedkoopste uren richting de 'klaar om'-tijd in VRM.
 // Daarom houdt deze node zich stil zodra de lader in VRM op Auto staat.
 //
-// Twee soorten invoer:
-//   - instellingen: { van: "23:00", tot: "07:00" }, { actief: true }, { stroomA: 10 }
-//     of een kale boolean/getal met 'venster' of 'actief' in de topic (virtuele schakelaar);
-//   - een tik van de inject-node, elke minuut: dan wordt er beslist.
+// Invoer:
+//   - topic 'tik'          de inject van elke minuut: nu beslissen
+//   - een getal 0/1/2      een venster uit PRESETS (jouw schakelaar en knoppen)
+//   - { actief: false }    venster uitzetten
+//   - { van, tot, stroomA} handmatig instellen
+
+// Dezelfde volgorde als de opties van de virtuele schakelaar 'EV Laden venster' en de
+// drie inject-knoppen in de tab 'Peblar venster'. Wijzig je ze daar, wijzig ze dan hier.
+const PRESETS = [
+  { van: '23:00', tot: '07:00' },
+  { van: '00:00', tot: '06:00' },
+  { van: '22:00', tot: '06:00' }
+]
 
 const STANDAARD = { van: '23:00', tot: '07:00', actief: false, stroomA: 16 }
 const MODE_AUTO = 1
@@ -20,28 +29,36 @@ const topic = String(msg.topic || '').toLowerCase()
 
 let instelling = false
 
-if (p && typeof p === 'object') {
-  if (p.van !== undefined) { cfg.van = String(p.van); instelling = true }
-  if (p.tot !== undefined) { cfg.tot = String(p.tot); instelling = true }
-  if (p.actief !== undefined) { cfg.actief = Boolean(p.actief); instelling = true }
-  if (p.stroomA !== undefined) { cfg.stroomA = Number(p.stroomA); instelling = true }
-  if (p.venster && typeof p.venster === 'object') {
-    if (p.venster.van !== undefined) cfg.van = String(p.venster.van)
-    if (p.venster.tot !== undefined) cfg.tot = String(p.venster.tot)
+if (topic !== 'tik') {
+  if (typeof p === 'number' && Number.isInteger(p) && p >= 0 && p < PRESETS.length) {
+    // Een keuze uit de schakelaar of een van de knoppen: venster kiezen en aanzetten.
+    cfg.van = PRESETS[p].van
+    cfg.tot = PRESETS[p].tot
+    cfg.actief = true
     instelling = true
+  } else if (typeof p === 'boolean') {
+    cfg.actief = p
+    instelling = true
+  } else if (p && typeof p === 'object') {
+    if (p.van !== undefined) { cfg.van = String(p.van); instelling = true }
+    if (p.tot !== undefined) { cfg.tot = String(p.tot); instelling = true }
+    if (p.actief !== undefined) { cfg.actief = Boolean(p.actief); instelling = true }
+    if (p.stroomA !== undefined) { cfg.stroomA = Number(p.stroomA); instelling = true }
+    if (p.venster !== undefined && Number.isInteger(Number(p.venster))) {
+      const i = Number(p.venster)
+      if (PRESETS[i]) { cfg.van = PRESETS[i].van; cfg.tot = PRESETS[i].tot; cfg.actief = true; instelling = true }
+    }
   }
-} else if ((typeof p === 'boolean' || typeof p === 'number') && /venster|actief|laden/.test(topic)) {
-  // De virtuele schakelaar stuurt een getal of boolean; alles boven 0 is "aan".
-  cfg.actief = Boolean(Number(p))
-  instelling = true
-}
 
-if (instelling) {
+  if (!instelling) {
+    node.warn('onbegrepen venster-invoer: topic=' + JSON.stringify(msg.topic) + ' payload=' + JSON.stringify(p).slice(0, 120))
+    return null
+  }
+
   flow.set('venster', cfg)
-  node.status({ fill: 'blue', shape: 'ring', text: 'ingesteld: ' + (cfg.actief ? cfg.van + '-' + cfg.tot + ' @ ' + cfg.stroomA + ' A' : 'uit') })
-  // Niet meteen schrijven op een instelling: de eerstvolgende tik (binnen een minuut)
-  // doet dat, en dan langs dezelfde weg als altijd.
-  return null
+  // Bij een nieuwe instelling meteen opnieuw beslissen in plaats van tot de volgende
+  // tik wachten: je drukt op een knop omdat je nu iets wilt.
+  flow.set('vensterBinnen', null)
 }
 
 // --- 2. Beslissen ----------------------------------------------------------------------
@@ -60,8 +77,7 @@ if (!cfg.actief) {
 
 function minuten (hhmm) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim())
-  if (!m) return null
-  return Number(m[1]) * 60 + Number(m[2])
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null
 }
 
 const van = minuten(cfg.van)

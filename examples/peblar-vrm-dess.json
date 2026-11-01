@@ -37,7 +37,7 @@
     "type": "tab",
     "label": "Peblar via VRM",
     "disabled": false,
-    "info": "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\nDrie blokken:\n1. Virtuele lader - wat VRM en DESS zien, plus de S2-resourcemanager.\n2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n\nVOORDAT JE DIT AANZET:\n- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n  Zet dat pas uit als de debug-uitvoer klopt EN de Pi-service niet meer naar\n  dezelfde paal schrijft - nooit twee schrijvers tegelijk.\n"
+    "info": "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\nDrie blokken:\n1. Virtuele lader - wat VRM en DESS zien, plus de S2-resourcemanager.\n2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n\nVOORDAT JE DIT AANZET:\n- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n  Zet dat pas uit als de debug-uitvoer klopt EN de Pi-service niet meer naar\n  dezelfde paal schrijft - nooit twee schrijvers tegelijk.\n\nAANPASSEN VOOR JOUW INSTALLATIE:\n- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n  systemen hetzelfde id gebruiken; genereer een eigen UUID.\n- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n- de drie laadvensters en de naam van de schakelaar in de venstergroep.\n"
   },
   {
     "id": "grp_virtueel",
@@ -525,27 +525,157 @@
       "label": true
     },
     "nodes": [
+      "cmt_venster",
+      "sw_venster",
+      "inj_v0",
+      "inj_v1",
+      "inj_v2",
+      "inj_venster_uit",
       "inj_minuut",
-      "lk_in_venster",
       "fn_venster",
-      "dbg_venster",
-      "cmt_venster"
+      "dbg_venster"
     ],
     "x": 54,
     "y": 1099,
     "w": 1092,
-    "h": 242
+    "h": 382
   },
   {
     "id": "cmt_venster",
     "type": "comment",
     "z": "peblar_vrm_tab",
     "g": "grp_venster",
-    "name": "Voed dit met je bestaande schakelaar en vensterknoppen",
-    "info": "Zet in je tab 'Peblar venster' een link out achter de schakelaar en de drie\nvensterknoppen, en wijs die naar de link in hiernaast.\n\nVerwacht wordt:\n  { van: '23:00', tot: '07:00' }   een venster\n  { actief: true }                 aan/uit (of een kaal getal met 'venster' in de topic)\n  { stroomA: 10 }                  laadstroom binnen het venster\n\nDe node beslist elke minuut opnieuw en schrijft alleen als het besluit verandert.\nStaat de lader in VRM op Auto, dan houdt het venster zich stil: dan stuurt DESS.",
-    "x": 320,
+    "name": "Vervangt de oude tab 'Peblar venster' - zet die uit",
+    "info": "De schakelaar hieronder is dezelfde als die in de oude tab stond: hij verschijnt\nin VRM en op de Remote Console onder 'Autolader' als 'EV-laden Tijdsblok'.\n\nLET OP: laat die oude tab niet tegelijk aan staan. Twee virtuele schakelaars met\ndezelfde naam geven twee apparaten op D-Bus.\n\nKiezen van een blok zet het venster aan; 'venster uit' schakelt het weer uit.\nBinnen het venster laadt hij op de ingestelde stroom (standaard 16 A), erbuiten\npauzeert hij. Staat de lader in VRM op Auto, dan zwijgt het venster: dan stuurt DESS.",
+    "x": 330,
     "y": 1140,
     "wires": []
+  },
+  {
+    "id": "sw_venster",
+    "type": "victron-virtual-switch",
+    "z": "peblar_vrm_tab",
+    "g": "grp_venster",
+    "name": "EV Laden venster",
+    "outputs": 2,
+    "switch_1_type": 6,
+    "switch_1_initial": 0,
+    "switch_1_label": "[\"23:00-07:00\", \"00:00-06:00\", \"22:00-06:00\"]",
+    "switch_1_customname": "EV-laden Tijdsblok",
+    "switch_1_group": "Autolader",
+    "switch_1_include_measurement": false,
+    "switch_1_rgb_color_wheel": false,
+    "switch_1_cct_wheel": false,
+    "switch_1_show_ui_input": 1,
+    "switch_1_passthrough_mode": "auto_only",
+    "x": 220,
+    "y": 1210,
+    "wires": [
+      [],
+      [
+        "fn_venster"
+      ]
+    ]
+  },
+  {
+    "id": "inj_v0",
+    "type": "inject",
+    "z": "peblar_vrm_tab",
+    "g": "grp_venster",
+    "name": "Venster 23:00-07:00",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "0",
+    "payloadType": "num",
+    "x": 220,
+    "y": 1270,
+    "wires": [
+      [
+        "fn_venster"
+      ]
+    ]
+  },
+  {
+    "id": "inj_v1",
+    "type": "inject",
+    "z": "peblar_vrm_tab",
+    "g": "grp_venster",
+    "name": "Venster 00:00-06:00",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "1",
+    "payloadType": "num",
+    "x": 220,
+    "y": 1310,
+    "wires": [
+      [
+        "fn_venster"
+      ]
+    ]
+  },
+  {
+    "id": "inj_v2",
+    "type": "inject",
+    "z": "peblar_vrm_tab",
+    "g": "grp_venster",
+    "name": "Venster 22:00-06:00",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "2",
+    "payloadType": "num",
+    "x": 220,
+    "y": 1350,
+    "wires": [
+      [
+        "fn_venster"
+      ]
+    ]
+  },
+  {
+    "id": "inj_venster_uit",
+    "type": "inject",
+    "z": "peblar_vrm_tab",
+    "g": "grp_venster",
+    "name": "venster uit",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "venster",
+    "payload": "{\"actief\":false}",
+    "payloadType": "json",
+    "x": 220,
+    "y": 1400,
+    "wires": [
+      [
+        "fn_venster"
+      ]
+    ]
   },
   {
     "id": "inj_minuut",
@@ -565,23 +695,8 @@
     "topic": "tik",
     "payload": "",
     "payloadType": "date",
-    "x": 200,
-    "y": 1210,
-    "wires": [
-      [
-        "fn_venster"
-      ]
-    ]
-  },
-  {
-    "id": "lk_in_venster",
-    "type": "link in",
-    "z": "peblar_vrm_tab",
-    "g": "grp_venster",
-    "name": "venster-instelling",
-    "links": [],
-    "x": 200,
-    "y": 1270,
+    "x": 220,
+    "y": 1440,
     "wires": [
       [
         "fn_venster"
@@ -594,14 +709,14 @@
     "z": "peblar_vrm_tab",
     "g": "grp_venster",
     "name": "Venster -> Peblar",
-    "func": "// Laadvenster: binnen het venster laden, erbuiten pauzeren.\n//\n// Tijdelijk bedoeld. Zodra Dynamic ESS jouw paal aanstuurt is dit overbodig en zelfs\n// tegenwerkend: DESS plant zelf de goedkoopste uren richting de 'klaar om'-tijd in VRM.\n// Daarom houdt deze node zich stil zodra de lader in VRM op Auto staat.\n//\n// Twee soorten invoer:\n//   - instellingen: { van: \"23:00\", tot: \"07:00\" }, { actief: true }, { stroomA: 10 }\n//     of een kale boolean/getal met 'venster' of 'actief' in de topic (virtuele schakelaar);\n//   - een tik van de inject-node, elke minuut: dan wordt er beslist.\n\nconst STANDAARD = { van: '23:00', tot: '07:00', actief: false, stroomA: 16 }\nconst MODE_AUTO = 1\n\nconst cfg = Object.assign({}, STANDAARD, flow.get('venster') || {})\nconst p = msg.payload\nconst topic = String(msg.topic || '').toLowerCase()\n\n// --- 1. Instelling of tik? ------------------------------------------------------------\n\nlet instelling = false\n\nif (p && typeof p === 'object') {\n  if (p.van !== undefined) { cfg.van = String(p.van); instelling = true }\n  if (p.tot !== undefined) { cfg.tot = String(p.tot); instelling = true }\n  if (p.actief !== undefined) { cfg.actief = Boolean(p.actief); instelling = true }\n  if (p.stroomA !== undefined) { cfg.stroomA = Number(p.stroomA); instelling = true }\n  if (p.venster && typeof p.venster === 'object') {\n    if (p.venster.van !== undefined) cfg.van = String(p.venster.van)\n    if (p.venster.tot !== undefined) cfg.tot = String(p.venster.tot)\n    instelling = true\n  }\n} else if ((typeof p === 'boolean' || typeof p === 'number') && /venster|actief|laden/.test(topic)) {\n  // De virtuele schakelaar stuurt een getal of boolean; alles boven 0 is \"aan\".\n  cfg.actief = Boolean(Number(p))\n  instelling = true\n}\n\nif (instelling) {\n  flow.set('venster', cfg)\n  node.status({ fill: 'blue', shape: 'ring', text: 'ingesteld: ' + (cfg.actief ? cfg.van + '-' + cfg.tot + ' @ ' + cfg.stroomA + ' A' : 'uit') })\n  // Niet meteen schrijven op een instelling: de eerstvolgende tik (binnen een minuut)\n  // doet dat, en dan langs dezelfde weg als altijd.\n  return null\n}\n\n// --- 2. Beslissen ----------------------------------------------------------------------\n\n// Staat de lader in VRM op Auto, dan stuurt DESS. De handbedieningsnode houdt die\n// stand bij; zolang we hem niet gezien hebben gaan we uit van handmatig.\nif (Number(flow.get('evMode')) === MODE_AUTO) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'Auto: DESS stuurt, venster slaapt' })\n  return null\n}\n\nif (!cfg.actief) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'venster uit' })\n  return null\n}\n\nfunction minuten (hhmm) {\n  const m = /^(\\d{1,2}):(\\d{2})$/.exec(String(hhmm).trim())\n  if (!m) return null\n  return Number(m[1]) * 60 + Number(m[2])\n}\n\nconst van = minuten(cfg.van)\nconst tot = minuten(cfg.tot)\nif (van === null || tot === null) {\n  node.warn('venster heeft een onbegrepen tijd: ' + cfg.van + ' - ' + cfg.tot)\n  node.status({ fill: 'red', shape: 'ring', text: 'ongeldige tijd' })\n  return null\n}\n\nconst nu = new Date()\nconst nuMin = nu.getHours() * 60 + nu.getMinutes()\n\n// Een venster dat over middernacht heen loopt (23:00-07:00) is binnen zodra je\n// NA de start zit OF VOOR het einde; een gewoon venster vraagt allebei.\nconst binnen = van <= tot\n  ? (nuMin >= van && nuMin < tot)\n  : (nuMin >= van || nuMin < tot)\n\n// Alleen schrijven als het besluit verandert. De schrijf-node zou een gelijke waarde\n// toch overslaan, maar dit scheelt een bericht per minuut in je debugpaneel.\nconst vorig = flow.get('vensterBinnen')\nflow.set('vensterBinnen', binnen)\nnode.status({\n  fill: binnen ? 'green' : 'grey',\n  shape: 'dot',\n  text: (binnen ? 'binnen venster, ' + cfg.stroomA + ' A' : 'buiten venster, pauze') + ' (' + cfg.van + '-' + cfg.tot + ')'\n})\nif (vorig === binnen) return null\n\nreturn {\n  topic: 'venster',\n  payload: binnen ? { currentA: cfg.stroomA } : { pause: true }\n}\n",
+    "func": "// Laadvenster: binnen het venster laden, erbuiten pauzeren.\n//\n// Tijdelijk bedoeld. Zodra Dynamic ESS jouw paal aanstuurt is dit overbodig en zelfs\n// tegenwerkend: DESS plant zelf de goedkoopste uren richting de 'klaar om'-tijd in VRM.\n// Daarom houdt deze node zich stil zodra de lader in VRM op Auto staat.\n//\n// Invoer:\n//   - topic 'tik'          de inject van elke minuut: nu beslissen\n//   - een getal 0/1/2      een venster uit PRESETS (jouw schakelaar en knoppen)\n//   - { actief: false }    venster uitzetten\n//   - { van, tot, stroomA} handmatig instellen\n\n// Dezelfde volgorde als de opties van de virtuele schakelaar 'EV Laden venster' en de\n// drie inject-knoppen in de tab 'Peblar venster'. Wijzig je ze daar, wijzig ze dan hier.\nconst PRESETS = [\n  { van: '23:00', tot: '07:00' },\n  { van: '00:00', tot: '06:00' },\n  { van: '22:00', tot: '06:00' }\n]\n\nconst STANDAARD = { van: '23:00', tot: '07:00', actief: false, stroomA: 16 }\nconst MODE_AUTO = 1\n\nconst cfg = Object.assign({}, STANDAARD, flow.get('venster') || {})\nconst p = msg.payload\nconst topic = String(msg.topic || '').toLowerCase()\n\n// --- 1. Instelling of tik? ------------------------------------------------------------\n\nlet instelling = false\n\nif (topic !== 'tik') {\n  if (typeof p === 'number' && Number.isInteger(p) && p >= 0 && p < PRESETS.length) {\n    // Een keuze uit de schakelaar of een van de knoppen: venster kiezen en aanzetten.\n    cfg.van = PRESETS[p].van\n    cfg.tot = PRESETS[p].tot\n    cfg.actief = true\n    instelling = true\n  } else if (typeof p === 'boolean') {\n    cfg.actief = p\n    instelling = true\n  } else if (p && typeof p === 'object') {\n    if (p.van !== undefined) { cfg.van = String(p.van); instelling = true }\n    if (p.tot !== undefined) { cfg.tot = String(p.tot); instelling = true }\n    if (p.actief !== undefined) { cfg.actief = Boolean(p.actief); instelling = true }\n    if (p.stroomA !== undefined) { cfg.stroomA = Number(p.stroomA); instelling = true }\n    if (p.venster !== undefined && Number.isInteger(Number(p.venster))) {\n      const i = Number(p.venster)\n      if (PRESETS[i]) { cfg.van = PRESETS[i].van; cfg.tot = PRESETS[i].tot; cfg.actief = true; instelling = true }\n    }\n  }\n\n  if (!instelling) {\n    node.warn('onbegrepen venster-invoer: topic=' + JSON.stringify(msg.topic) + ' payload=' + JSON.stringify(p).slice(0, 120))\n    return null\n  }\n\n  flow.set('venster', cfg)\n  // Bij een nieuwe instelling meteen opnieuw beslissen in plaats van tot de volgende\n  // tik wachten: je drukt op een knop omdat je nu iets wilt.\n  flow.set('vensterBinnen', null)\n}\n\n// --- 2. Beslissen ----------------------------------------------------------------------\n\n// Staat de lader in VRM op Auto, dan stuurt DESS. De handbedieningsnode houdt die\n// stand bij; zolang we hem niet gezien hebben gaan we uit van handmatig.\nif (Number(flow.get('evMode')) === MODE_AUTO) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'Auto: DESS stuurt, venster slaapt' })\n  return null\n}\n\nif (!cfg.actief) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'venster uit' })\n  return null\n}\n\nfunction minuten (hhmm) {\n  const m = /^(\\d{1,2}):(\\d{2})$/.exec(String(hhmm).trim())\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null\n}\n\nconst van = minuten(cfg.van)\nconst tot = minuten(cfg.tot)\nif (van === null || tot === null) {\n  node.warn('venster heeft een onbegrepen tijd: ' + cfg.van + ' - ' + cfg.tot)\n  node.status({ fill: 'red', shape: 'ring', text: 'ongeldige tijd' })\n  return null\n}\n\nconst nu = new Date()\nconst nuMin = nu.getHours() * 60 + nu.getMinutes()\n\n// Een venster dat over middernacht heen loopt (23:00-07:00) is binnen zodra je\n// NA de start zit OF VOOR het einde; een gewoon venster vraagt allebei.\nconst binnen = van <= tot\n  ? (nuMin >= van && nuMin < tot)\n  : (nuMin >= van || nuMin < tot)\n\n// Alleen schrijven als het besluit verandert. De schrijf-node zou een gelijke waarde\n// toch overslaan, maar dit scheelt een bericht per minuut in je debugpaneel.\nconst vorig = flow.get('vensterBinnen')\nflow.set('vensterBinnen', binnen)\nnode.status({\n  fill: binnen ? 'green' : 'grey',\n  shape: 'dot',\n  text: (binnen ? 'binnen venster, ' + cfg.stroomA + ' A' : 'buiten venster, pauze') + ' (' + cfg.van + '-' + cfg.tot + ')'\n})\nif (vorig === binnen) return null\n\nreturn {\n  topic: 'venster',\n  payload: binnen ? { currentA: cfg.stroomA } : { pause: true }\n}\n",
     "outputs": 1,
     "timeout": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 460,
-    "y": 1240,
+    "x": 520,
+    "y": 1310,
     "wires": [
       [
         "peblar_write",
@@ -621,8 +736,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 740,
-    "y": 1300,
+    "x": 790,
+    "y": 1380,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"

@@ -94,6 +94,19 @@ Vul in het tokenveld `${PEBLAR_TOKEN}` in; de node leest dan die omgevingsvariab
 Op Venus OS zet je die in het servicescript van Node-RED. Vul je het token gewoon in,
 dan bewaart Node-RED het versleuteld in `flows_cred.json` — niet in de flow-export.
 
+## De voorbeeldflow aanpassen voor je eigen installatie
+
+`peblar-vrm-dess` zet de Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS, met
+een laadvenster als tijdelijke planner. Vier dingen zijn installatie-specifiek:
+
+- **`resourceId` in de s2-rm-config moet uniek zijn per installatie.** Twee systemen met
+  hetzelfde id botsen in S2. Genereer een eigen UUID.
+- **Host van de laadpaal**, in de laadpaal-config.
+- **Max. stroom en aantal fasen**: 16000 mA voor een 11 kW Peblar, 32000 voor 22 kW. Die
+  bepalen ook het vermogensbereik van de OMBC-modi in `flow/build.py` - pas het daar aan
+  en genereer de flow opnieuw, anders vertelt de resourcemanager de CEM iets onwaars.
+- **De laadvensters** en de naam van de virtuele schakelaar.
+
 ## Veiligheidsgrenzen in de schrijf-node
 
 Allemaal instelbaar, met deze standaarden:
