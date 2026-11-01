@@ -86,7 +86,16 @@ if (!isTik) {
 const modeRuw = flow.get('evMode')
 const mode = modeRuw === undefined || modeRuw === null ? null : Number(modeRuw)
 
-if (mode !== null && mode !== MODE_INGEPLAND) {
+// Weten we de modus niet, dan doen we NIETS. Vlak na een herstart van Node-RED is
+// de flowcontext leeg en heeft de leesnode zijn eerste waarde nog niet gemeld; grijpen
+// we dan toch in, dan pauzeren we een laadsessie die iemand handmatig gestart heeft.
+// Dat is een keer gebeurd. De leesnode meldt zich binnen seconden.
+if (mode === null) {
+  node.status({ fill: 'grey', shape: 'ring', text: 'wacht op de modus van de lader' })
+  return [null, bewaren ? { payload: cfg } : null]
+}
+
+if (mode !== MODE_INGEPLAND) {
   node.status({
     fill: 'grey',
     shape: 'ring',
@@ -95,8 +104,8 @@ if (mode !== null && mode !== MODE_INGEPLAND) {
   return [null, bewaren ? { payload: cfg } : null]
 }
 
-if (mode === null && !cfg.actief) {
-  node.status({ fill: 'grey', shape: 'ring', text: 'uit' })
+if (!cfg.actief) {
+  node.status({ fill: 'grey', shape: 'ring', text: 'geen tijdsblok gekozen' })
   return [null, bewaren ? { payload: cfg } : null]
 }
 
