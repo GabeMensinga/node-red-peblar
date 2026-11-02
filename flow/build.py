@@ -137,7 +137,8 @@ nodes.append({
         "1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n"
         "2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n"
         "3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n"
-        "4. Gepland laden - binnen een gekozen tijdsblok laden.\n\n"
+        "4. Gepland laden - binnen een gekozen tijdsblok laden.\n"
+        "5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n\n"
         "VOORDAT JE DIT AANZET:\n"
         "- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n"
         "  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n"
@@ -151,6 +152,8 @@ nodes.append({
         "- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n"
         "  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n"
         "- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n"
+        "- bij Lastverdeling: je netmeter kiezen in de drie meter-nodes, en de waarde\n"
+        "  van je hoofdzekering bovenin 'Ruimte op de zekering'.\n"
     ),
 })
 
@@ -224,8 +227,9 @@ G4 = "grp_laadnu"   # de laad-nu-nodes staan hieronder, maar horen bij hun eigen
 nodes.append({
     "id": G3, "type": "group", "z": TAB, "name": "Aansturing van de echte lader",
     "style": {"label": True}, "nodes": [
-        "lk_in_ev_control", "lk_in_instr", "fn_handbediening", "fn_modus_s2",
-        "peblar_write", "fn_bevestiging", "dbg_bevestiging", "catch_fouten", "dbg_fout",
+        "lk_in_ev_control", "lk_in_instr", "lk_in_laadvraag", "fn_handbediening",
+        "fn_modus_s2", "fn_begrenzer", "peblar_write", "fn_bevestiging",
+        "dbg_bevestiging", "catch_fouten", "dbg_fout",
         "in_modus", "fn_modus", "lk_out_modus_antwoord",
     ],
     "x": 54, "y": 759, "w": 1092, "h": 422,
@@ -234,11 +238,17 @@ nodes.append({
 nodes += [
     link_in("lk_in_ev_control", "handbediening", 130, 840, G3, ["lk_out_ev_control"], [["fn_handbediening"]]),
     link_in("lk_in_instr", "S2-instructies", 130, 940, G3, ["lk_out_instr"], [["fn_modus_s2"]]),
+    link_in("lk_in_laadvraag", "laadvraag", 130, 1000, G3,
+            ["lk_out_venster", "lk_out_last"], [["fn_begrenzer"]]),
+    # Alles wat naar de paal gaat komt hier langs: een plek waar de hoofdzekering
+    # de bovengrens legt, zodat geen van de drie stuurders dat zelf hoeft te weten.
+    function_node("fn_begrenzer", "Lastverdeling toepassen", "begrenzer",
+                  620, 890, 1, [["peblar_write"]], G3),
     function_node("fn_handbediening", "Handbediening -> Peblar", "handbediening",
-                  360, 840, 1, [["peblar_write"]], G3),
+                  360, 840, 1, [["fn_begrenzer"]], G3),
     # Tweede uitgang beantwoordt een ModeRequest met de modus die de paal nu draait.
     function_node("fn_modus_s2", "S2-instructie -> Peblar", "modus_naar_peblar",
-                  360, 940, 2, [["peblar_write"], ["lk_out_modus_antwoord"]], G3),
+                  360, 940, 2, [["fn_begrenzer"], ["lk_out_modus_antwoord"]], G3),
     link_out("lk_out_modus_antwoord", "modus melden", 620, 1000, G3, ["lk_in_modus_melden"]),
     {"id": "peblar_write", "type": "peblar-write", "z": TAB, "g": G3,
      "name": "Peblar: laadstroom zetten", "charger": "cfg_peblar", "action": "current",
@@ -311,7 +321,7 @@ nodes.append({
     "id": G5, "type": "group", "z": TAB, "name": "Gepland laden",
     "style": {"label": True}, "nodes": [
         "cmt_venster", "sw_venster", "inj_v0", "inj_v1", "inj_v2",
-        "inj_venster_uit", "inj_minuut", "fn_venster", "dbg_venster",
+        "inj_venster_uit", "inj_minuut", "fn_venster", "dbg_venster", "lk_out_venster",
         "json_venster", "file_venster", "inj_herstel", "file_lezen", "json_herstel",
     ],
     "x": 54, "y": 1099, "w": 1092, "h": 442,
@@ -360,7 +370,8 @@ nodes += [
      "x": 220, "y": 1440, "wires": [["fn_venster"]]},
 
     function_node("fn_venster", "Venster -> Peblar", "venster", 520, 1310, 2,
-                  [["peblar_write", "dbg_venster"], ["json_venster"]], G5),
+                  [["lk_out_venster", "dbg_venster"], ["json_venster"]], G5),
+    link_out("lk_out_venster", "laadvraag", 790, 1310, G5, ["lk_in_laadvraag"]),
     debug_node("dbg_venster", "venster", 790, 1380, G5, status="payload"),
 
     # De keuze overleeft zo een herstart van Node-RED: flowcontext staat alleen in
@@ -383,6 +394,53 @@ nodes += [
      "action": "obj", "property": "payload", "x": 640, "y": 1170, "wires": [["fn_venster"]]},
 ]
 
+# --- groep 6: lastverdeling -----------------------------------------------------------
+# De Peblar kan zijn eigen lastverdeling alleen als vaste instelling aan, niet dynamisch.
+# Daarom meten we de netstroom zelf en geven we de auto de ruimte die overblijft.
+G6 = "grp_last"
+
+nodes.append({
+    "id": G6, "type": "group", "z": TAB, "name": "Lastverdeling (hoofdzekering bewaken)",
+    "style": {"label": True}, "nodes": [
+        "cmt_last", "gm_l1", "gm_l2", "gm_l3", "fn_last", "lk_out_last", "dbg_last",
+    ],
+    "x": 54, "y": 1839, "w": 1092, "h": 242,
+})
+
+# De naam van elke meter-node wordt zijn msg.topic; daar leest de rekennode de fase uit.
+# Hernoem je ze, houd dan "L1", "L2" en "L3" erin staan.
+def netmeter(nid, fase, y):
+    return {"id": nid, "type": "victron-input-gridmeter", "z": TAB, "g": G6,
+            "name": f"Net {fase} (A)", "outputs": 1, "client": "victron-client-id",
+            "service": "", "path": f"/Ac/{fase}/Current", "serviceObj": None, "pathObj": None,
+            "initial": None, "onlyChanges": False, "roundValues": "no", "rateLimit": 2,
+            "x": 200, "y": y, "wires": [["fn_last"]]}
+
+
+nodes += [
+    {"id": "cmt_last", "type": "comment", "z": TAB, "g": G6,
+     "name": "Kies hier je netmeter (3x) voordat je dit gebruikt",
+     "info": (
+         "De drie nodes hieronder lezen de stroom per fase van je netmeter. Service is\n"
+         "leeg gelaten: kies die een keer in elke node, want welke meter dat is verschilt\n"
+         "per installatie.\n\n"
+         "Zolang er geen meting binnenkomt klemt de begrenzer niets af en werkt de flow\n"
+         "precies zoals daarvoor. Zet in fn_lastverdeling de waarde van je hoofdzekering;\n"
+         "hij staat op 25 A per fase met 2 A marge.\n\n"
+         "Dit geldt in alle drie de modi. In Automatisch hoort de energiemanager binnen\n"
+         "de grenzen te blijven, maar een zekering wil je niet van een aanname laten\n"
+         "afhangen."
+     ),
+     "x": 400, "y": 1880, "wires": []},
+    netmeter("gm_l1", "L1", 1940),
+    netmeter("gm_l2", "L2", 1990),
+    netmeter("gm_l3", "L3", 2040),
+    function_node("fn_last", "Ruimte op de zekering", "lastverdeling", 520, 1990, 1,
+                  [["lk_out_last", "dbg_last"]], G6),
+    link_out("lk_out_last", "laadvraag", 800, 1990, G6, ["lk_in_laadvraag"]),
+    debug_node("dbg_last", "lastverdeling", 800, 2040, G6, status="payload.maxA"),
+]
+
 
 # --- plattegrond ----------------------------------------------------------------------
 # Alle posities op een plek, zodat het overzichtelijk blijft als er iets bij komt.
@@ -395,6 +453,7 @@ GROEPEN = {
     G3: (720, 380),
     G4: (1140, 160),
     G5: (1340, 460),
+    G6: (1840, 240),
 }
 
 POSITIES = {
@@ -408,13 +467,16 @@ POSITIES = {
     # groep 2 - metingen
     "peblar_read": (200, 560), "fn_naar_virtueel": (500, 580),
     "lk_out_metingen": (790, 560), "lk_out_modus": (790, 620), "dbg_peblar": (980, 560),
-    # groep 3 - aansturing
-    "lk_in_ev_control": (150, 780), "fn_handbediening": (420, 780),
-    "lk_in_instr": (150, 860), "fn_modus_s2": (420, 860),
-    "lk_out_modus_antwoord": (700, 920),
-    "in_modus": (150, 980), "fn_modus": (420, 980),
-    "peblar_write": (740, 800), "fn_bevestiging": (980, 800), "dbg_bevestiging": (1180, 800),
-    "catch_fouten": (740, 1040), "dbg_fout": (980, 1040),
+    # groep 3 - aansturing: links de drie stuurders, in het midden de begrenzer,
+    # rechts de paal en de terugkoppeling.
+    "lk_in_ev_control": (150, 780), "fn_handbediening": (400, 780),
+    "lk_in_instr": (150, 850), "fn_modus_s2": (400, 850),
+    "lk_in_laadvraag": (150, 920),
+    "fn_begrenzer": (650, 810), "peblar_write": (880, 810),
+    "fn_bevestiging": (880, 890), "dbg_bevestiging": (1080, 890),
+    "lk_out_modus_antwoord": (650, 960),
+    "in_modus": (150, 1020), "fn_modus": (400, 1020),
+    "catch_fouten": (650, 1080), "dbg_fout": (880, 1080),
     # groep 4 - laad nu
     "inj_laadnu_aan": (170, 1190), "inj_laadnu_uit": (170, 1250),
     "fn_laadnu": (430, 1220), "exec_vrmflags": (700, 1220), "dbg_laadnu": (960, 1220),
@@ -424,8 +486,12 @@ POSITIES = {
     "sw_venster": (170, 1500),
     "inj_v0": (170, 1560), "inj_v1": (170, 1610), "inj_v2": (170, 1660),
     "inj_venster_uit": (170, 1710), "inj_minuut": (170, 1760),
-    "fn_venster": (520, 1610), "dbg_venster": (800, 1690),
+    "fn_venster": (520, 1610), "lk_out_venster": (800, 1610), "dbg_venster": (800, 1690),
     "json_venster": (800, 1560), "file_venster": (1000, 1560),
+    # groep 6 - lastverdeling
+    "cmt_last": (400, 1880),
+    "gm_l1": (200, 1940), "gm_l2": (200, 1990), "gm_l3": (200, 2040),
+    "fn_last": (520, 1990), "lk_out_last": (800, 1940), "dbg_last": (800, 2040),
 }
 
 for n in nodes:
