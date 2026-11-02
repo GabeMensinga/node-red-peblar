@@ -7,6 +7,12 @@
 const cemId = msg.payload && msg.payload.cemId
 if (!cemId) return null
 
+// Elk bericht van de CEM - een KeepAlive is er elke tien seconden een - telt als
+// levensteken. De fail-safe van de schrijf-node gebruikt dit: Dynamic ESS herhaalt
+// een ongewijzigd setpoint niet, dus stilte op de instructielijn zegt niets over de
+// vraag of de energiemanager er nog is. Stilte HIER zegt dat wel.
+flow.set('s2Hartslag', Date.now())
+
 if (flow.get('cemId') !== cemId) {
   flow.set('cemId', cemId)
   node.status({ fill: 'green', shape: 'dot', text: cemId })

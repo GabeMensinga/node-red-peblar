@@ -123,9 +123,28 @@ Allemaal instelbaar, met deze standaarden:
   `retryAfterS` in de uitvoer.
 - **Fail-safe**: komt er X seconden geen setpoint binnen, dan valt de node terug op een
   veilige waarde en stuurt een bericht met `topic: "failsafe"`. Standaard uit; zet dit
-  aan zodra er een regelaar boven zit.
+  aan zodra er een regelaar boven zit. Een bericht met `topic: "dess"` zet de klok juist
+  stil: daar stuurt een energiemanager die boven de node gaat en zichzelf bewaakt.
 - **Snelheidsbegrenzing**: de client houdt zich aan 5 verzoeken/s (piek 10) en probeert
   een 429 één keer opnieuw.
+
+## Wie stuurt er
+
+De voorbeeldflow laat de `/Mode` van de lader bepalen wie aan zet is, en de drie
+stuurders blijven van elkaar af. Twee bronnen die om de beurt iets anders schrijven
+leveren een paal op die blijft schakelen.
+
+| Mode in VRM | Stuurder | Lastverdeling | Fail-safe |
+| --- | --- | --- | --- |
+| 1 Automatisch | Dynamic ESS, via S2 | nee | nee |
+| 0 Handmatig | jij, via VRM | ja | ja |
+| 2 Geplanned laden | het tijdsblok in de flow | ja | ja |
+
+Dynamic ESS gaat bewust boven het eigen laadalgoritme én boven de vangnetten. Hij kent
+het hele huis, de prijzen en de thuisbatterij; deze flow kent alleen de paal. Knijpt de
+lastverdeling zijn setpoint af, dan rekent hij met vermogen dat hij nooit krijgt en
+loopt zijn planning scheef. In de andere twee modi is er niets dat meedenkt, en daar
+zijn die vangnetten juist wel op hun plaats.
 
 ## Voorbeeld
 

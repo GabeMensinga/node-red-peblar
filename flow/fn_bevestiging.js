@@ -34,6 +34,11 @@ if (msg.topic === 'dess' && openstaand && !r.dryRun && (uitgevoerd || /drempel/.
     cemId: openstaand.cemId,
     payload: { confirmedOperationModeId: openstaand.id }
   }
+  // Onthouden WELKE laadmodus het was. Er zijn er twee die laden - de regelbare en
+  // de vaste op de bovengrens - en de leesnode meldt straks ongevraagd de actieve
+  // modus. Zou die altijd de regelbare noemen terwijl de vaste actief is, dan ziet
+  // Dynamic ESS een verschil dat er niet is en blijft hij instructies sturen.
+  if (!r.pause) flow.set('s2LaadModus', openstaand.id)
   flow.set('s2Openstaand', null)
 }
 

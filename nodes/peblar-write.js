@@ -3,6 +3,10 @@
 const { MIN_CHARGE_CURRENT_MA_TO_START } = require('../lib/peblar-client')
 const { isPause, clampCurrent, needsWrite, PauseLimiter, FailSafeTimer } = require('../lib/guards')
 
+// Topics waarvan een bericht de fail-safe juist stilzet in plaats van opwindt: daar
+// stuurt een laag die boven ons gaat, en die bewaakt zichzelf.
+const FAIL_SAFE_VRIJ = ['dess']
+
 /**
  * Schrijft naar de paal, met de grenzen uit `lib/guards.js` ertussen: afkappen op de
  * installatiegrens, niets schrijven voor een verwaarloosbaar verschil, hooguit drie
@@ -219,12 +223,16 @@ module.exports = function (RED) {
         })
         .then(report => {
           showStatus(report)
-          // De fail-safe bewaakt een AUTOMATISCHE stuurder die stilvalt. Bij
-          // handbediening is stilte juist normaal - iemand zet een stroom en laat het
-          // daarbij - dus dan zetten we de klok stil in plaats van hem te starten.
-          // Anders pauzeert de paal midden in een handmatige laadsessie.
+          // De fail-safe hoort bij de stuurders die in deze flow zitten: handbediening
+          // en gepland laden. Daar betekent stilte dat er iets stuk is, en de flow
+          // stuurt zelf elke paar minuten een hartslag zodat gewone stilte - iemand
+          // zet een stroom en laat het daarbij - de klok niet laat aflopen.
+          //
+          // Een energiemanager laten we met rust. Die gaat boven ons, herhaalt een
+          // ongewijzigd setpoint niet, en zou anders een half uur na zijn eigen
+          // instructie door ons worden afgebroken.
           if (request.currentMa !== undefined) {
-            if (msg.topic === 'handbediening') failSafe.cancel()
+            if (FAIL_SAFE_VRIJ.includes(msg.topic)) failSafe.cancel()
             else failSafe.kick()
           }
           send(Object.assign({}, msg, { payload: report }))
