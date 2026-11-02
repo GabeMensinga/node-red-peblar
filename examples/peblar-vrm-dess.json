@@ -37,7 +37,7 @@
     "type": "tab",
     "label": "Peblar via VRM",
     "disabled": false,
-    "info": "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\nDrie blokken:\n1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n4. Gepland laden - binnen een gekozen tijdsblok laden.\n\nVOORDAT JE DIT AANZET:\n- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n  Zet dat pas uit als de debug-uitvoer klopt en niets anders meer naar dezelfde\n  paal schrijft - nooit twee schrijvers tegelijk.\n\nAANPASSEN VOOR JOUW INSTALLATIE:\n- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n  systemen hetzelfde id gebruiken; genereer een eigen UUID.\n- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n"
+    "info": "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\nDrie blokken:\n1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n4. Gepland laden - binnen een gekozen tijdsblok laden.\n5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n\nVOORDAT JE DIT AANZET:\n- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n  Zet dat pas uit als de debug-uitvoer klopt en niets anders meer naar dezelfde\n  paal schrijft - nooit twee schrijvers tegelijk.\n\nAANPASSEN VOOR JOUW INSTALLATIE:\n- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n  systemen hetzelfde id gebruiken; genereer een eigen UUID.\n- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n- bij Lastverdeling: je netmeter kiezen in de drie meter-nodes, en de waarde\n  van je hoofdzekering bovenin 'Ruimte op de zekering'.\n"
   },
   {
     "id": "grp_virtueel",
@@ -315,7 +315,7 @@
     "z": "peblar_vrm_tab",
     "g": "grp_metingen",
     "name": "Peblar -> virtuele lader",
-    "func": "// Peblar-status -> velden van de virtuele EV-lader.\n//\n// De virtuele lader is wat VRM en Dynamic ESS zien. Binnen komt de genormaliseerde\n// payload van peblar-read, eruit gaat het invoerformaat van de Virtual Device-node.\n//\n// We sturen ALTIJD alle velden mee, niet alleen de gewijzigde: na een deploy of\n// herstart is de flowcontext leeg en blijft het apparaat anders half gevuld achter.\n//\n// Dat we hier ook SetCurrent en StartStop terugschrijven is geen lus: de node merkt\n// een waarde die de flow zelf zet als 'local' en stuurt die niet opnieuw naar buiten.\n// Dit is juist de terugkoppeling - VRM ziet zo wat de paal er werkelijk van maakte.\n\nconst s = msg.payload || {}\n\n// Status-enum van de Victron EV-lader (uit evcs.js). De Peblar meldt een CP-toestand;\n// die vertalen we. Let op: 7 is 'Low SOC', geen storing - niet voor fouten gebruiken.\nconst LOSGEKOPPELD = 0   // State A: geen auto\nconst VERBONDEN = 1      // State B: auto aan de kabel, niet aan het laden\nconst LADEN = 2          // State C/D: laadt\nconst CP_FOUT = 10       // 'CP input test error (shorted)'\n\n// De enum kent geen algemene storingswaarde. Voor State E (kortsluiting naar PE of\n// uitgeschakeld), State F (fout door de lader gemeld) en een onmeetbaar CP-signaal is\n// 10 de dichtstbijzijnde; de echte toestand zetten we in de waarschuwing, zodat je in\n// het log ziet wat de paal zelf zei.\nfunction status (st) {\n  if (st.charging) return LADEN\n  if (st.connected) return VERBONDEN\n  if (st.fault || st.cpState === 'unknown state') {\n    node.warn('Peblar meldt ' + st.cpState + ' - doorgegeven als status ' + CP_FOUT +\n      ' (de EV-lader-enum kent geen algemene storingswaarde)')\n    return CP_FOUT\n  }\n  return LOSGEKOPPELD\n}\n\n// De paal meet per fase in mA, de EV-lader verwacht ampere. De hoogste fase is de\n// waarde die ertoe doet: bij driefasig laden zijn ze vrijwel gelijk.\nfunction hoogsteStroomA (fasen) {\n  const waarden = (fasen || []).filter((v) => typeof v === 'number')\n  return waarden.length === 0 ? 0 : Math.round((Math.max.apply(null, waarden) / 1000) * 10) / 10\n}\n\nfunction watt (v) {\n  return typeof v === 'number' ? Math.round(v) : 0\n}\n\nconst velden = {\n  '/Ac/Power': watt(s.powerW),\n  '/Ac/L1/Power': watt((s.powerPhasesW || [])[0]),\n  '/Ac/L2/Power': watt((s.powerPhasesW || [])[1]),\n  '/Ac/L3/Power': watt((s.powerPhasesW || [])[2]),\n  // De meterstand van de paal zelf is leidend; daarom staat evcs_auto_energy uit.\n  '/Ac/Energy/Forward': Math.round((s.energyTotalWh || 0) / 100) / 10,\n  '/Current': hoogsteStroomA(s.currentPhasesMa),\n  '/Status': status(s),\n  '/SetCurrent': Math.round((s.currentLimitMa || 0) / 1000),\n  '/StartStop': s.currentLimitMa > 0 ? 1 : 0,\n  // Grenzen van deze installatie: 11 kW Peblar, 6-16 A per fase. Hiermee weet VRM\n  // welke speelruimte er is in plaats van de standaard 6-32 A.\n  '/MinCurrent': 6,\n  '/MaxCurrent': 16,\n  '/Connected': 1\n}\n\nnode.status({\n  fill: s.charging ? 'green' : (s.connected ? 'yellow' : 'grey'),\n  shape: 'dot',\n  text: velden['/Ac/Power'] + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']\n})\n\n// De vensternode vergelijkt zijn besluit met deze waarde: zo merkt hij het als\n// iets anders de paal ondertussen heeft aangezet.\nflow.set('peblarLimietMa', s.currentLimitMa)\n\n// --- Modus melden aan de energiemanager ----------------------------------------------\n// De CEM stuurt pas instructies als hij weet in welke bedrijfsmodus wij staan, en wij\n// melden dat normaal pas nadat we een instructie hebben uitgevoerd. Dat is een kip-en-ei\n// waar niets uit komt. Daarom melden we de modus die we FEITELIJK draaien, afgeleid uit\n// de laadlimiet van de paal, telkens als die verandert.\nconst MODE_STANDBY = '7c3f0a20-0000-4000-8000-000000000001'\nconst MODE_LADEN = '7c3f0a20-0000-4000-8000-000000000002'\n\nconst huidigeModus = s.currentLimitMa > 0 ? MODE_LADEN : MODE_STANDBY\nconst cemId = flow.get('cemId')\nlet bevestiging = null\n\nif (cemId && flow.get('gemeldeModus') !== huidigeModus) {\n  flow.set('gemeldeModus', huidigeModus)\n  bevestiging = {\n    topic: 'ModeConfirmation',\n    cemId,\n    payload: { confirmedOperationModeId: huidigeModus }\n  }\n}\n\nmsg.payload = velden\nreturn [msg, bevestiging]\n",
+    "func": "// Peblar-status -> velden van de virtuele EV-lader.\n//\n// De virtuele lader is wat VRM en Dynamic ESS zien. Binnen komt de genormaliseerde\n// payload van peblar-read, eruit gaat het invoerformaat van de Virtual Device-node.\n//\n// We sturen ALTIJD alle velden mee, niet alleen de gewijzigde: na een deploy of\n// herstart is de flowcontext leeg en blijft het apparaat anders half gevuld achter.\n//\n// Dat we hier ook SetCurrent en StartStop terugschrijven is geen lus: de node merkt\n// een waarde die de flow zelf zet als 'local' en stuurt die niet opnieuw naar buiten.\n// Dit is juist de terugkoppeling - VRM ziet zo wat de paal er werkelijk van maakte.\n\nconst s = msg.payload || {}\n\n// Status-enum van de Victron EV-lader (uit evcs.js). De Peblar meldt een CP-toestand;\n// die vertalen we. Let op: 7 is 'Low SOC', geen storing - niet voor fouten gebruiken.\nconst LOSGEKOPPELD = 0   // State A: geen auto\nconst VERBONDEN = 1      // State B: auto aan de kabel, niet aan het laden\nconst LADEN = 2          // State C/D: laadt\nconst CP_FOUT = 10       // 'CP input test error (shorted)'\n\n// De enum kent geen algemene storingswaarde. Voor State E (kortsluiting naar PE of\n// uitgeschakeld), State F (fout door de lader gemeld) en een onmeetbaar CP-signaal is\n// 10 de dichtstbijzijnde; de echte toestand zetten we in de waarschuwing, zodat je in\n// het log ziet wat de paal zelf zei.\nfunction status (st) {\n  if (st.charging) return LADEN\n  if (st.connected) return VERBONDEN\n  if (st.fault || st.cpState === 'unknown state') {\n    node.warn('Peblar meldt ' + st.cpState + ' - doorgegeven als status ' + CP_FOUT +\n      ' (de EV-lader-enum kent geen algemene storingswaarde)')\n    return CP_FOUT\n  }\n  return LOSGEKOPPELD\n}\n\n// De paal meet per fase in mA, de EV-lader verwacht ampere. De hoogste fase is de\n// waarde die ertoe doet: bij driefasig laden zijn ze vrijwel gelijk.\nfunction hoogsteStroomA (fasen) {\n  const waarden = (fasen || []).filter((v) => typeof v === 'number')\n  return waarden.length === 0 ? 0 : Math.round((Math.max.apply(null, waarden) / 1000) * 10) / 10\n}\n\nfunction watt (v) {\n  return typeof v === 'number' ? Math.round(v) : 0\n}\n\nconst velden = {\n  '/Ac/Power': watt(s.powerW),\n  '/Ac/L1/Power': watt((s.powerPhasesW || [])[0]),\n  '/Ac/L2/Power': watt((s.powerPhasesW || [])[1]),\n  '/Ac/L3/Power': watt((s.powerPhasesW || [])[2]),\n  // De meterstand van de paal zelf is leidend; daarom staat evcs_auto_energy uit.\n  '/Ac/Energy/Forward': Math.round((s.energyTotalWh || 0) / 100) / 10,\n  '/Current': hoogsteStroomA(s.currentPhasesMa),\n  '/Status': status(s),\n  '/SetCurrent': Math.round((s.currentLimitMa || 0) / 1000),\n  '/StartStop': s.currentLimitMa > 0 ? 1 : 0,\n  // Grenzen van deze installatie: 11 kW Peblar, 6-16 A per fase. Hiermee weet VRM\n  // welke speelruimte er is in plaats van de standaard 6-32 A.\n  '/MinCurrent': 6,\n  '/MaxCurrent': 16,\n  '/Connected': 1\n}\n\nnode.status({\n  fill: s.charging ? 'green' : (s.connected ? 'yellow' : 'grey'),\n  shape: 'dot',\n  text: velden['/Ac/Power'] + ' W · ' + velden['/SetCurrent'] + ' A · status ' + velden['/Status']\n})\n\n// De vensternode vergelijkt zijn besluit met deze waarde: zo merkt hij het als\n// iets anders de paal ondertussen heeft aangezet.\nflow.set('peblarLimietMa', s.currentLimitMa)\n// De lastverdeling rekent vanaf wat de auto NU werkelijk trekt, niet vanaf de\n// ingestelde limiet: trekt hij minder dan is toegestaan, dan is die limiet niet\n// bindend en zou rekenen met de limiet ruimte laten zien die er niet is.\nflow.set('peblarStroomA', velden['/Current'])\n\n// --- Modus melden aan de energiemanager ----------------------------------------------\n// De CEM stuurt pas instructies als hij weet in welke bedrijfsmodus wij staan, en wij\n// melden dat normaal pas nadat we een instructie hebben uitgevoerd. Dat is een kip-en-ei\n// waar niets uit komt. Daarom melden we de modus die we FEITELIJK draaien, afgeleid uit\n// de laadlimiet van de paal, telkens als die verandert.\nconst MODE_STANDBY = '7c3f0a20-0000-4000-8000-000000000001'\nconst MODE_LADEN = '7c3f0a20-0000-4000-8000-000000000002'\n\nconst huidigeModus = s.currentLimitMa > 0 ? MODE_LADEN : MODE_STANDBY\nconst cemId = flow.get('cemId')\nlet bevestiging = null\n\nif (cemId && flow.get('gemeldeModus') !== huidigeModus) {\n  flow.set('gemeldeModus', huidigeModus)\n  bevestiging = {\n    topic: 'ModeConfirmation',\n    cemId,\n    payload: { confirmedOperationModeId: huidigeModus }\n  }\n}\n\nmsg.payload = velden\nreturn [msg, bevestiging]\n",
     "outputs": 2,
     "timeout": 0,
     "initialize": "",
@@ -389,8 +389,10 @@
     "nodes": [
       "lk_in_ev_control",
       "lk_in_instr",
+      "lk_in_laadvraag",
       "fn_handbediening",
       "fn_modus_s2",
+      "fn_begrenzer",
       "peblar_write",
       "fn_bevestiging",
       "dbg_bevestiging",
@@ -432,10 +434,48 @@
       "lk_out_instr"
     ],
     "x": 150,
-    "y": 860,
+    "y": 850,
     "wires": [
       [
         "fn_modus_s2"
+      ]
+    ]
+  },
+  {
+    "id": "lk_in_laadvraag",
+    "type": "link in",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "laadvraag",
+    "links": [
+      "lk_out_venster",
+      "lk_out_last"
+    ],
+    "x": 150,
+    "y": 920,
+    "wires": [
+      [
+        "fn_begrenzer"
+      ]
+    ]
+  },
+  {
+    "id": "fn_begrenzer",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Lastverdeling toepassen",
+    "func": "// Begrenzer: alles wat naar de paal gaat eerst langs de lastverdeling.\n//\n// Drie stuurders vragen om een laadstroom - handbediening, het tijdsblok en Dynamic\n// ESS - en elk van hen weet niets van de hoofdzekering. Die kennis zit op een plek:\n// hier. Zo hoeft geen van de drie aangepast te worden en is er maar een plaats waar\n// de grens wordt gelegd.\n//\n// Binnen komt { topic, payload: { currentA } | { pause: true } } van een stuurder, of\n// { topic: 'lastverdeling' } van de lastverdelingsnode zodra de ruimte verandert. Dat\n// laatste is geen nieuwe vraag maar een seintje: de laatste vraag opnieuw doorrekenen.\n//\n// Het topic gaat ONGEWIJZIGD door. De schrijf-node onderscheidt handbediening van de\n// rest (daar hoort geen fail-safe bij) en de bevestigingsnode herkent 'dess' om de\n// energiemanager te kunnen antwoorden. Verlies je het topic, dan breken beide.\n\nconst MIN_A = 6\nconst MAX_A = 16\n\nconst topic = String(msg.topic || '')\nconst p = msg.payload || {}\n\n// --- 1. Wat is de laatste vraag? -------------------------------------------------------\n\nlet vraag = flow.get('laadvraag') || null\n\nif (topic === 'lastverdeling') {\n  if (!vraag) {\n    node.status({ fill: 'grey', shape: 'ring', text: 'nog geen laadvraag om bij te stellen' })\n    return null\n  }\n} else {\n  const pauze = p.pause === true\n  const gevraagdA = pauze ? 0 : Number(p.currentA !== undefined ? p.currentA : p.currentMa / 1000)\n  if (!pauze && !Number.isFinite(gevraagdA)) {\n    node.warn('onbegrepen laadvraag van ' + (topic || 'onbekende bron') + ': ' +\n      JSON.stringify(p).slice(0, 120))\n    return null\n  }\n  vraag = { topic, gevraagdA, pauze }\n  flow.set('laadvraag', vraag)\n}\n\n// --- 2. Klemmen -------------------------------------------------------------------------\n\n// Zolang de lastverdeling nog niets heeft gemeten laten we de vraag ongemoeid. Klemmen\n// op een waarde die we niet kennen is gokken, en de netmeter meldt zich binnen seconden.\nconst maxRuwA = flow.get('lastMaxA')\nconst maxA = Number.isFinite(Number(maxRuwA)) ? Number(maxRuwA) : null\n\nlet stroomA = vraag.pauze ? 0 : vraag.gevraagdA\nlet geklemd = false\n\nif (!vraag.pauze && maxA !== null && stroomA > maxA) {\n  stroomA = maxA\n  geklemd = true\n}\n\n// Onder de ondergrens kan een auto niet laden: dat is pauzeren, niet 'heel langzaam'.\nif (stroomA > 0 && stroomA < MIN_A) stroomA = 0\nif (stroomA > MAX_A) stroomA = MAX_A\n\nnode.status({\n  fill: stroomA === 0 ? 'grey' : (geklemd ? 'yellow' : 'green'),\n  shape: 'dot',\n  text: (vraag.topic || 'vraag') + ': ' + (vraag.pauze ? 'pauze' : vraag.gevraagdA + ' A') +\n    (geklemd ? ' -> ' + stroomA + ' A (zekering)' : '') +\n    (maxA === null ? ' · nog geen netmeting' : '')\n})\n\nreturn {\n  topic: vraag.topic,\n  payload: stroomA > 0 ? { currentA: stroomA } : { pause: true }\n}\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 650,
+    "y": 810,
+    "wires": [
+      [
+        "peblar_write"
       ]
     ]
   },
@@ -451,11 +491,11 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 420,
+    "x": 400,
     "y": 780,
     "wires": [
       [
-        "peblar_write"
+        "fn_begrenzer"
       ]
     ]
   },
@@ -465,17 +505,17 @@
     "z": "peblar_vrm_tab",
     "g": "grp_aansturing",
     "name": "S2-instructie -> Peblar",
-    "func": "// S2-instructie van Dynamic ESS -> laadstroom voor de Peblar.\n//\n// De s2-ombc-node lost een instructie van de CEM (Dynamic ESS) op tot een\n// bedrijfsmodus plus een factor binnen het vermogensbereik van die modus. Twee\n// modi zijn er: \"Standby/off\" (0 W) en \"Laden\" (1380-3680 W per fase).\n//\n// Factor 0 = de onderkant van het bereik = 6 A, factor 1 = de bovenkant = 16 A.\n// Een EV kan niet onder 6 A per fase laden; alles daaronder is pauzeren, en dat\n// doet de modus Standby.\n\nconst FASESPANNING_V = 230 // aanname; de Peblar meet de echte spanning, maar het\n// bereik in de OMBC-beschrijving is hiermee gerekend en moet er consistent mee zijn.\n\nconst MIN_A = 6\nconst MAX_A = 16\n\n// De modus-id's uit onze eigen systeembeschrijving. Hierop matchen in plaats van op\n// het label: een OMBCInstruction draagt een operation_mode_id en een factor, en het\n// label hoeft er niet bij te zitten. Voor een vaste modus als Standby stuurt de CEM\n// factor 1.0 - lezen we dan alleen de factor, dan wordt 'uit' juist voluit laden.\nconst MODE_STANDBY = '7c3f0a20-0000-4000-8000-000000000001'\nconst MODE_LADEN = '7c3f0a20-0000-4000-8000-000000000002'\n\n\n// De s2-ombc-node stuurt twee soorten berichten op deze uitgang:\n//   ModeInstruction - doe dit; payload { id, index, label, factor, commodityPower, values }\n//   ModeRequest     - welke modus kun je waarmaken; daar antwoorden we (nog) niet op\n// Alles wat geen instructie is laten we stil passeren: eerder gaf dat een\n// waarschuwing \"onbegrepen S2-instructie: {}\" bij elk verzoek.\n// Een ModeRequest is de vraag \"in welke modus sta je nu?\". Daar antwoorden we direct\n// op, met de modus die de paal feitelijk draait. Wachten tot er iets verandert werkt\n// niet: bij een herverbinding verandert er niets, en dan blijft de CEM wachten.\nif (msg.topic === 'ModeRequest') {\n  const limietMa = flow.get('peblarLimietMa')\n  const modus = typeof limietMa === 'number' && limietMa > 0 ? MODE_LADEN : MODE_STANDBY\n  node.status({ fill: 'blue', shape: 'dot', text: 'gevraagd -> ' + (modus === MODE_LADEN ? 'Laden' : 'Standby/off') })\n  return [null, {\n    topic: 'ModeConfirmation',\n    cemId: msg.cemId,\n    payload: { confirmedOperationModeId: modus }\n  }]\n}\n\nif (msg.topic && msg.topic !== 'ModeInstruction') {\n  node.status({ fill: 'grey', shape: 'ring', text: String(msg.topic) })\n  return [null, null]\n}\n\nconst p = msg.payload || {}\n\n// De node vertaalt de S2-velden al naar korte namen. De lange namen blijven staan\n// als terugval, voor het geval een andere bron rechtstreeks een OMBCInstruction levert.\nconst modusId = String(p.id || p.operation_mode_id || p.operationModeId || '')\nconst label = String(p.label || p.diagnostic_label || p.operation_mode_label || '')\nconst factorRuw = p.factor !== undefined ? p.factor\n  : (p.operation_mode_factor !== undefined ? p.operation_mode_factor : undefined)\nconst vermogenPerFaseW = p.power_per_phase_w !== undefined ? p.power_per_phase_w : p.watts_per_phase\n\nlet ampere\n\nif (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label))) {\n  ampere = 0\n} else if (typeof vermogenPerFaseW === 'number') {\n  // Absoluut vermogen meegekregen: direct omrekenen.\n  ampere = vermogenPerFaseW / FASESPANNING_V\n} else if (typeof factorRuw === 'number') {\n  const factor = Math.max(0, Math.min(1, factorRuw))\n  ampere = MIN_A + factor * (MAX_A - MIN_A)\n} else {\n  // Onbegrepen instructie: niets doen is veiliger dan gokken. De fail-safe van de\n  // schrijf-node vangt het af als er hierna lang niets meer binnenkomt.\n  node.warn('onbegrepen S2-instructie, niets geschreven: ' + JSON.stringify(p).slice(0, 200))\n  node.status({ fill: 'red', shape: 'ring', text: 'onbegrepen instructie' })\n  return [null, null]\n}\n\nif (modusId !== '' && modusId !== MODE_STANDBY && modusId !== MODE_LADEN) {\n  node.warn('onbekende modus-id ' + modusId + ' - behandeld als ' + Math.round(ampere * 10) / 10 +\n    ' A. Klopt de systeembeschrijving in de s2-ombc-config nog met deze flow?')\n}\n\nconst afgerond = Math.round(ampere * 10) / 10\nnode.status({\n  fill: afgerond > 0 ? 'green' : 'grey',\n  shape: 'dot',\n  text: (label || 'instructie') + ' -> ' + afgerond + ' A'\n})\n\n// Het verslag van de schrijf-node gaat terug naar de S2-kant als bevestiging:\n// daar staat in of er echt geschreven is en wat de paal ervan maakte.\n// Onthouden waar deze instructie vandaan kwam: de bevestigingsnode moet straks\n// ModeConfirmation terugsturen met dezelfde modus-id en dezelfde cemId.\nflow.set('s2Openstaand', { cemId: msg.cemId, id: modusId, label })\n\nreturn [{ topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }, null]\n",
+    "func": "// S2-instructie van Dynamic ESS -> laadstroom voor de Peblar.\n//\n// De s2-ombc-node lost een instructie van de CEM (Dynamic ESS) op tot een\n// bedrijfsmodus plus een factor binnen het vermogensbereik van die modus. Twee\n// modi zijn er: \"Standby/off\" (0 W) en \"Laden\" (1380-3680 W per fase).\n//\n// Factor 0 = de onderkant van het bereik = 6 A, factor 1 = de bovenkant = 16 A.\n// Een EV kan niet onder 6 A per fase laden; alles daaronder is pauzeren, en dat\n// doet de modus Standby.\n\nconst FASESPANNING_V = 230 // aanname; de Peblar meet de echte spanning, maar het\n// bereik in de OMBC-beschrijving is hiermee gerekend en moet er consistent mee zijn.\n\nconst MIN_A = 6\nconst MAX_A = 16\n\n// De modus-id's uit onze eigen systeembeschrijving. Hierop matchen in plaats van op\n// het label: een OMBCInstruction draagt een operation_mode_id en een factor, en het\n// label hoeft er niet bij te zitten. Voor een vaste modus als Standby stuurt de CEM\n// factor 1.0 - lezen we dan alleen de factor, dan wordt 'uit' juist voluit laden.\nconst MODE_STANDBY = '7c3f0a20-0000-4000-8000-000000000001'\nconst MODE_LADEN = '7c3f0a20-0000-4000-8000-000000000002'\n\n\n// De s2-ombc-node stuurt twee soorten berichten op deze uitgang:\n//   ModeInstruction - doe dit; payload { id, index, label, factor, commodityPower, values }\n//   ModeRequest     - welke modus kun je waarmaken; daar antwoorden we (nog) niet op\n// Alles wat geen instructie is laten we stil passeren: eerder gaf dat een\n// waarschuwing \"onbegrepen S2-instructie: {}\" bij elk verzoek.\n// Een ModeRequest is de vraag \"in welke modus sta je nu?\". Daar antwoorden we direct\n// op, met de modus die de paal feitelijk draait. Wachten tot er iets verandert werkt\n// niet: bij een herverbinding verandert er niets, en dan blijft de CEM wachten.\nif (msg.topic === 'ModeRequest') {\n  const limietMa = flow.get('peblarLimietMa')\n  const modus = typeof limietMa === 'number' && limietMa > 0 ? MODE_LADEN : MODE_STANDBY\n  node.status({ fill: 'blue', shape: 'dot', text: 'gevraagd -> ' + (modus === MODE_LADEN ? 'Laden' : 'Standby/off') })\n  return [null, {\n    topic: 'ModeConfirmation',\n    cemId: msg.cemId,\n    payload: { confirmedOperationModeId: modus }\n  }]\n}\n\nif (msg.topic && msg.topic !== 'ModeInstruction') {\n  node.status({ fill: 'grey', shape: 'ring', text: String(msg.topic) })\n  return [null, null]\n}\n\n// Elke modus heeft zijn eigen stuurder, en wij zijn dat alleen in Automatisch.\n// De gesprekken met de CEM lopen altijd door - een ModeRequest beantwoorden we\n// hierboven ongeacht de modus - maar een INSTRUCTIE voeren we niet uit zolang\n// VRM op Handmatig of Geplanned laden staat. Deden we dat wel, dan zette een\n// Standby-instructie een handmatige of geplande laadsessie binnen seconden uit.\n// Weten we de modus nog niet, vlak na een herstart, dan ook niets schrijven.\n// In plaats van zwijgen melden we de modus die de paal feitelijk draait: dan\n// weet de CEM waar hij aan toe is en blijft hij niet wachten op een bevestiging.\nconst MODE_AUTO = 1\nconst modeRuw = flow.get('evMode')\nconst mode = modeRuw === undefined || modeRuw === null ? null : Number(modeRuw)\n\nif (mode !== MODE_AUTO) {\n  const limietMa = flow.get('peblarLimietMa')\n  const feitelijk = typeof limietMa === 'number' && limietMa > 0 ? MODE_LADEN : MODE_STANDBY\n  node.status({\n    fill: 'grey',\n    shape: 'ring',\n    text: mode === null ? 'wacht op de modus van de lader'\n      : (mode === 2 ? 'Geplanned laden: tijdsblok stuurt' : 'Handmatig: jij stuurt')\n  })\n  return [null, msg.cemId ? {\n    topic: 'ModeConfirmation',\n    cemId: msg.cemId,\n    payload: { confirmedOperationModeId: feitelijk }\n  } : null]\n}\n\nconst p = msg.payload || {}\n\n// De node vertaalt de S2-velden al naar korte namen. De lange namen blijven staan\n// als terugval, voor het geval een andere bron rechtstreeks een OMBCInstruction levert.\nconst modusId = String(p.id || p.operation_mode_id || p.operationModeId || '')\nconst label = String(p.label || p.diagnostic_label || p.operation_mode_label || '')\nconst factorRuw = p.factor !== undefined ? p.factor\n  : (p.operation_mode_factor !== undefined ? p.operation_mode_factor : undefined)\nconst vermogenPerFaseW = p.power_per_phase_w !== undefined ? p.power_per_phase_w : p.watts_per_phase\n\nlet ampere\n\nif (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label))) {\n  ampere = 0\n} else if (typeof vermogenPerFaseW === 'number') {\n  // Absoluut vermogen meegekregen: direct omrekenen.\n  ampere = vermogenPerFaseW / FASESPANNING_V\n} else if (typeof factorRuw === 'number') {\n  const factor = Math.max(0, Math.min(1, factorRuw))\n  ampere = MIN_A + factor * (MAX_A - MIN_A)\n} else {\n  // Onbegrepen instructie: niets doen is veiliger dan gokken. De fail-safe van de\n  // schrijf-node vangt het af als er hierna lang niets meer binnenkomt.\n  node.warn('onbegrepen S2-instructie, niets geschreven: ' + JSON.stringify(p).slice(0, 200))\n  node.status({ fill: 'red', shape: 'ring', text: 'onbegrepen instructie' })\n  return [null, null]\n}\n\nif (modusId !== '' && modusId !== MODE_STANDBY && modusId !== MODE_LADEN) {\n  node.warn('onbekende modus-id ' + modusId + ' - behandeld als ' + Math.round(ampere * 10) / 10 +\n    ' A. Klopt de systeembeschrijving in de s2-ombc-config nog met deze flow?')\n}\n\nconst afgerond = Math.round(ampere * 10) / 10\nnode.status({\n  fill: afgerond > 0 ? 'green' : 'grey',\n  shape: 'dot',\n  text: (label || 'instructie') + ' -> ' + afgerond + ' A'\n})\n\n// Het verslag van de schrijf-node gaat terug naar de S2-kant als bevestiging:\n// daar staat in of er echt geschreven is en wat de paal ervan maakte.\n// Onthouden waar deze instructie vandaan kwam: de bevestigingsnode moet straks\n// ModeConfirmation terugsturen met dezelfde modus-id en dezelfde cemId.\nflow.set('s2Openstaand', { cemId: msg.cemId, id: modusId, label })\n\nreturn [{ topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }, null]\n",
     "outputs": 2,
     "timeout": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 420,
-    "y": 860,
+    "x": 400,
+    "y": 850,
     "wires": [
       [
-        "peblar_write"
+        "fn_begrenzer"
       ],
       [
         "lk_out_modus_antwoord"
@@ -492,8 +532,8 @@
     "links": [
       "lk_in_modus_melden"
     ],
-    "x": 700,
-    "y": 920,
+    "x": 650,
+    "y": 960,
     "wires": []
   },
   {
@@ -513,8 +553,8 @@
     "pauseWindowMin": 10,
     "failSafeS": 1800,
     "failSafeMa": 0,
-    "x": 740,
-    "y": 800,
+    "x": 880,
+    "y": 810,
     "wires": [
       [
         "fn_bevestiging"
@@ -533,8 +573,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 980,
-    "y": 800,
+    "x": 880,
+    "y": 890,
     "wires": [
       [
         "dbg_bevestiging"
@@ -556,8 +596,8 @@
     "tostatus": true,
     "complete": "payload",
     "targetType": "msg",
-    "x": 1180,
-    "y": 800,
+    "x": 1080,
+    "y": 890,
     "wires": [],
     "statusVal": "payload.reden",
     "statusType": "auto"
@@ -579,7 +619,7 @@
     "roundValues": "no",
     "rateLimit": 0,
     "x": 150,
-    "y": 980,
+    "y": 1020,
     "wires": [
       [
         "fn_modus"
@@ -598,8 +638,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 420,
-    "y": 980,
+    "x": 400,
+    "y": 1020,
     "wires": [
       [
         "fn_venster"
@@ -617,8 +657,8 @@
       "peblar_write"
     ],
     "uncaught": false,
-    "x": 740,
-    "y": 1040,
+    "x": 650,
+    "y": 1080,
     "wires": [
       [
         "dbg_fout"
@@ -637,8 +677,8 @@
     "tostatus": false,
     "complete": "error",
     "targetType": "msg",
-    "x": 980,
-    "y": 1040,
+    "x": 880,
+    "y": 1080,
     "wires": []
   },
   {
@@ -790,6 +830,7 @@
       "inj_minuut",
       "fn_venster",
       "dbg_venster",
+      "lk_out_venster",
       "json_venster",
       "file_venster",
       "inj_herstel",
@@ -988,13 +1029,27 @@
     "y": 1610,
     "wires": [
       [
-        "peblar_write",
+        "lk_out_venster",
         "dbg_venster"
       ],
       [
         "json_venster"
       ]
     ]
+  },
+  {
+    "id": "lk_out_venster",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_venster",
+    "name": "laadvraag",
+    "mode": "link",
+    "links": [
+      "lk_in_laadvraag"
+    ],
+    "x": 800,
+    "y": 1610,
+    "wires": []
   },
   {
     "id": "dbg_venster",
@@ -1110,5 +1165,163 @@
         "fn_venster"
       ]
     ]
+  },
+  {
+    "id": "grp_last",
+    "type": "group",
+    "z": "peblar_vrm_tab",
+    "name": "Lastverdeling (hoofdzekering bewaken)",
+    "style": {
+      "label": true
+    },
+    "nodes": [
+      "cmt_last",
+      "gm_l1",
+      "gm_l2",
+      "gm_l3",
+      "fn_last",
+      "lk_out_last",
+      "dbg_last"
+    ],
+    "x": 54,
+    "y": 1840,
+    "w": 1200,
+    "h": 240
+  },
+  {
+    "id": "cmt_last",
+    "type": "comment",
+    "z": "peblar_vrm_tab",
+    "g": "grp_last",
+    "name": "Kies hier je netmeter (3x) voordat je dit gebruikt",
+    "info": "De drie nodes hieronder lezen de stroom per fase van je netmeter. Service is\nleeg gelaten: kies die een keer in elke node, want welke meter dat is verschilt\nper installatie.\n\nZolang er geen meting binnenkomt klemt de begrenzer niets af en werkt de flow\nprecies zoals daarvoor. Zet in fn_lastverdeling de waarde van je hoofdzekering;\nhij staat op 25 A per fase met 2 A marge.\n\nDit geldt in alle drie de modi. In Automatisch hoort de energiemanager binnen\nde grenzen te blijven, maar een zekering wil je niet van een aanname laten\nafhangen.",
+    "x": 400,
+    "y": 1880,
+    "wires": []
+  },
+  {
+    "id": "gm_l1",
+    "type": "victron-input-gridmeter",
+    "z": "peblar_vrm_tab",
+    "g": "grp_last",
+    "name": "Net L1 (A)",
+    "outputs": 1,
+    "client": "victron-client-id",
+    "service": "",
+    "path": "/Ac/L1/Current",
+    "serviceObj": null,
+    "pathObj": null,
+    "initial": null,
+    "onlyChanges": false,
+    "roundValues": "no",
+    "rateLimit": 2,
+    "x": 200,
+    "y": 1940,
+    "wires": [
+      [
+        "fn_last"
+      ]
+    ]
+  },
+  {
+    "id": "gm_l2",
+    "type": "victron-input-gridmeter",
+    "z": "peblar_vrm_tab",
+    "g": "grp_last",
+    "name": "Net L2 (A)",
+    "outputs": 1,
+    "client": "victron-client-id",
+    "service": "",
+    "path": "/Ac/L2/Current",
+    "serviceObj": null,
+    "pathObj": null,
+    "initial": null,
+    "onlyChanges": false,
+    "roundValues": "no",
+    "rateLimit": 2,
+    "x": 200,
+    "y": 1990,
+    "wires": [
+      [
+        "fn_last"
+      ]
+    ]
+  },
+  {
+    "id": "gm_l3",
+    "type": "victron-input-gridmeter",
+    "z": "peblar_vrm_tab",
+    "g": "grp_last",
+    "name": "Net L3 (A)",
+    "outputs": 1,
+    "client": "victron-client-id",
+    "service": "",
+    "path": "/Ac/L3/Current",
+    "serviceObj": null,
+    "pathObj": null,
+    "initial": null,
+    "onlyChanges": false,
+    "roundValues": "no",
+    "rateLimit": 2,
+    "x": 200,
+    "y": 2040,
+    "wires": [
+      [
+        "fn_last"
+      ]
+    ]
+  },
+  {
+    "id": "fn_last",
+    "type": "function",
+    "z": "peblar_vrm_tab",
+    "g": "grp_last",
+    "name": "Ruimte op de zekering",
+    "func": "// Lastverdeling: de hoofdzekering bewaken en de laadstroom daarop afstemmen.\n//\n// De Peblar kent zijn eigen lastverdeling alleen als vaste instelling in de\n// webinterface - niet dynamisch bij te sturen. Daarom doen we het hier: we meten\n// wat er door de hoofdzekering gaat en geven de laadstroom de ruimte die overblijft.\n//\n// We regelen op de NETSTROOM, niet op het berekende huisverbruik. Dat is precies\n// wat de zekering ziet: springt de thuisbatterij bij of levert de PV, dan loopt die\n// stroom niet door de hoofdzekering en hoeft de auto niet terug. Een regelaar op\n// netstroom klopt daardoor altijd, ongeacht wat de rest van de installatie doet.\n//\n// Invoer: de drie fasestromen van de netmeter, elk met de naam van zijn node als\n// topic (\"Net L1 (A)\" enzovoort). Uitvoer: een seintje aan de begrenzer zodra de\n// ruimte verandert; die rekent de lopende laadvraag dan opnieuw door.\n\n// --- Instellingen van deze installatie ------------------------------------------------\nconst ZEKERING_A = 25      // hoofdzekering per fase\nconst MARGE_A = 2          // reserve voor meetvertraging en aanloopstromen\nconst MIN_A = 6            // een EV kan niet onder 6 A per fase laden\nconst MAX_A = 16           // 11 kW Peblar\n\n// Hoe snel mag de laadstroom omhoog? Omlaag gaat altijd in een keer - dat is de\n// veiligheidskant. Omhoog in stapjes, zodat de regelaar niet over zijn doel schiet\n// als een andere verbruiker net uitschakelt.\nconst STAP_OMHOOG_A = 2\nconst INTERVAL_MS = 5000   // niet vaker rekenen dan dit, hoe snel de meter ook stuurt\n\n// De Peblar mag van zichzelf hooguit 3 keer per 10 minuten pauzeren (relaisbescherming),\n// dus pauzeren we pas als er echt langere tijd geen ruimte is. Een korte piek mag een\n// smeltzekering hebben: een 25 A gG-zekering houdt 36 A ruim een uur uit.\nconst PAUZE_NA_S = 60      // zo lang te weinig ruimte voordat we echt pauzeren\nconst MIN_PAUZE_S = 120    // en zo lang blijft die pauze staan, ook als er weer ruimte is\n\n// --- Meting binnenhalen ---------------------------------------------------------------\n\nconst fasen = context.get('fasen') || {}\nconst topic = String(msg.topic || '')\nconst fase = /L([123])/.exec(topic)\n\nif (!fase) {\n  node.warn('netmeting zonder herkenbare fase in het topic: ' + JSON.stringify(msg.topic) +\n    ' - noem de drie meter-nodes \"Net L1 (A)\", \"Net L2 (A)\" en \"Net L3 (A)\"')\n  return null\n}\n\nconst waarde = Number(msg.payload)\nif (!Number.isFinite(waarde)) return null\n\nfasen['L' + fase[1]] = waarde\ncontext.set('fasen', fasen)\n\nif (fasen.L1 === undefined || fasen.L2 === undefined || fasen.L3 === undefined) {\n  node.status({ fill: 'grey', shape: 'ring', text: 'wacht op alle drie de fasen' })\n  return null\n}\n\nconst nu = Date.now()\nconst vorigeBerekening = context.get('berekendOp') || 0\nif (nu - vorigeBerekening < INTERVAL_MS) return null\ncontext.set('berekendOp', nu)\n\n// --- Ruimte uitrekenen ----------------------------------------------------------------\n\n// Teruglevering (negatieve stroom) belast de zekering ook, maar de andere kant op;\n// voor de ruimte die de auto krijgt telt alleen de afname.\nconst zwaarsteFaseA = Math.max(fasen.L1, fasen.L2, fasen.L3)\nconst ruimteA = ZEKERING_A - MARGE_A - zwaarsteFaseA\n\n// Wat de auto NU werkelijk trekt is het ankerpunt: tel daar de ruimte bij op en je\n// hebt de stroom waarbij de zwaarste fase precies op de grens uitkomt. De ingestelde\n// limiet gebruiken mag niet - trekt de auto minder dan de limiet, dan zou de regelaar\n// ruimte zien die er niet is.\nconst ladenA = Number(flow.get('peblarStroomA')) || 0\nconst vorigeMaxA = Number(flow.get('lastMaxA'))\nconst vorige = Number.isFinite(vorigeMaxA) ? vorigeMaxA : MAX_A\n\nlet doelA = ladenA + ruimteA\nif (doelA > vorige + STAP_OMHOOG_A) doelA = vorige + STAP_OMHOOG_A\ndoelA = Math.floor(Math.min(doelA, MAX_A))\n\n// --- Pauzeren en hervatten met vertraging ----------------------------------------------\n\nlet teKrap = doelA < MIN_A\nconst sinds = context.get('sindsTeKrap') || null\n\nif (teKrap && sinds === null) context.set('sindsTeKrap', nu)\nif (!teKrap) context.set('sindsTeKrap', null)\n\nif (teKrap) {\n  const duurS = (nu - (sinds === null ? nu : sinds)) / 1000\n  if (duurS < PAUZE_NA_S) {\n    // Nog niet lang genoeg krap: op de ondergrens blijven in plaats van pauzeren.\n    doelA = MIN_A\n    teKrap = false\n  }\n}\n\nif (teKrap) {\n  doelA = 0\n  context.set('pauzeSinds', context.get('pauzeSinds') || nu)\n} else if (context.get('pauzeSinds')) {\n  // Weer ruimte, maar niet meteen terug aan: een pauze duurt minimaal MIN_PAUZE_S.\n  // Anders schakelt de paal bij wisselend verbruik heen en weer en is de limiet van\n  // drie pauzes per tien minuten zo verbruikt.\n  const gepauzeerdS = (nu - context.get('pauzeSinds')) / 1000\n  if (gepauzeerdS < MIN_PAUZE_S) doelA = 0\n  else context.set('pauzeSinds', null)\n}\n\n// --- Doorgeven -------------------------------------------------------------------------\n\nflow.set('lastMaxA', doelA)\n\nnode.status({\n  fill: doelA === 0 ? 'red' : (doelA < MAX_A ? 'yellow' : 'green'),\n  shape: 'dot',\n  text: 'zwaarste fase ' + Math.round(zwaarsteFaseA * 10) / 10 + ' A van ' + ZEKERING_A +\n    ' · ruimte voor ' + doelA + ' A'\n})\n\n// Alleen een seintje geven als de ruimte echt verandert: anders stuurt de begrenzer\n// elke vijf seconden dezelfde waarde naar de paal.\nif (doelA === vorige) return null\n\nreturn { topic: 'lastverdeling', payload: { maxA: doelA, zwaarsteFaseA } }\n",
+    "outputs": 1,
+    "timeout": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 520,
+    "y": 1990,
+    "wires": [
+      [
+        "lk_out_last",
+        "dbg_last"
+      ]
+    ]
+  },
+  {
+    "id": "lk_out_last",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_last",
+    "name": "laadvraag",
+    "mode": "link",
+    "links": [
+      "lk_in_laadvraag"
+    ],
+    "x": 800,
+    "y": 1940,
+    "wires": []
+  },
+  {
+    "id": "dbg_last",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_last",
+    "name": "lastverdeling",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 800,
+    "y": 2040,
+    "wires": [],
+    "statusVal": "payload.maxA",
+    "statusType": "auto"
   }
 ]

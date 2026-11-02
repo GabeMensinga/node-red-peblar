@@ -72,6 +72,10 @@ node.status({
 // De vensternode vergelijkt zijn besluit met deze waarde: zo merkt hij het als
 // iets anders de paal ondertussen heeft aangezet.
 flow.set('peblarLimietMa', s.currentLimitMa)
+// De lastverdeling rekent vanaf wat de auto NU werkelijk trekt, niet vanaf de
+// ingestelde limiet: trekt hij minder dan is toegestaan, dan is die limiet niet
+// bindend en zou rekenen met de limiet ruimte laten zien die er niet is.
+flow.set('peblarStroomA', velden['/Current'])
 
 // --- Modus melden aan de energiemanager ----------------------------------------------
 // De CEM stuurt pas instructies als hij weet in welke bedrijfsmodus wij staan, en wij

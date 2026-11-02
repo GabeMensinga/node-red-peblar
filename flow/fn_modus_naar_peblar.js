@@ -46,6 +46,34 @@ if (msg.topic && msg.topic !== 'ModeInstruction') {
   return [null, null]
 }
 
+// Elke modus heeft zijn eigen stuurder, en wij zijn dat alleen in Automatisch.
+// De gesprekken met de CEM lopen altijd door - een ModeRequest beantwoorden we
+// hierboven ongeacht de modus - maar een INSTRUCTIE voeren we niet uit zolang
+// VRM op Handmatig of Geplanned laden staat. Deden we dat wel, dan zette een
+// Standby-instructie een handmatige of geplande laadsessie binnen seconden uit.
+// Weten we de modus nog niet, vlak na een herstart, dan ook niets schrijven.
+// In plaats van zwijgen melden we de modus die de paal feitelijk draait: dan
+// weet de CEM waar hij aan toe is en blijft hij niet wachten op een bevestiging.
+const MODE_AUTO = 1
+const modeRuw = flow.get('evMode')
+const mode = modeRuw === undefined || modeRuw === null ? null : Number(modeRuw)
+
+if (mode !== MODE_AUTO) {
+  const limietMa = flow.get('peblarLimietMa')
+  const feitelijk = typeof limietMa === 'number' && limietMa > 0 ? MODE_LADEN : MODE_STANDBY
+  node.status({
+    fill: 'grey',
+    shape: 'ring',
+    text: mode === null ? 'wacht op de modus van de lader'
+      : (mode === 2 ? 'Geplanned laden: tijdsblok stuurt' : 'Handmatig: jij stuurt')
+  })
+  return [null, msg.cemId ? {
+    topic: 'ModeConfirmation',
+    cemId: msg.cemId,
+    payload: { confirmedOperationModeId: feitelijk }
+  } : null]
+}
+
 const p = msg.payload || {}
 
 // De node vertaalt de S2-velden al naar korte namen. De lange namen blijven staan
