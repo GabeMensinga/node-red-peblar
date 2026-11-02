@@ -85,7 +85,13 @@ flow.set('peblarStroomA', velden['/Current'])
 const MODE_STANDBY = '__MODE_STANDBY__'
 const MODE_LADEN = '__MODE_LADEN__'
 
-const huidigeModus = s.currentLimitMa > 0 ? MODE_LADEN : MODE_STANDBY
+// Twee modi laden: de regelbare en de vaste op de bovengrens. Welke van de twee
+// actief is weten we niet uit de laadstroom - op 16 A kunnen het er allebei zijn -
+// dus nemen we die van de laatste bevestigde instructie. Noemden we hier altijd de
+// regelbare, dan zou Dynamic ESS na een instructie voor de vaste modus een verschil
+// blijven zien en instructies blijven herhalen.
+const laadModus = flow.get('s2LaadModus') || MODE_LADEN
+const huidigeModus = s.currentLimitMa > 0 ? laadModus : MODE_STANDBY
 const cemId = flow.get('cemId')
 let bevestiging = null
 

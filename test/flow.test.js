@@ -94,3 +94,49 @@ test('de modus-ids in de code en in de systeembeschrijving zijn dezelfde', () =>
     }
   }
 })
+
+// Onze systeembeschrijving langs de keuzelogica van Dynamic ESS, overgenomen uit
+// evcs_delegate._approach_setpoint. Die klemt een setpoint niet op het bereik dat wij
+// melden, dus de uitkomst hangt af van hoe wij onze modi beschrijven - precies het
+// soort fout dat je op het toestel pas merkt als er niets gebeurt.
+function kiesModus (modi, setpoint) {
+  let keuze = null
+  let kleinsteVerschil = 99999
+  for (const modus of modi) {
+    const min = modus.power_ranges.reduce((t, r) => t + r.start_of_range, 0)
+    const max = modus.power_ranges.reduce((t, r) => t + r.end_of_range, 0)
+    if (min === max) {
+      const verschil = Math.abs(max - setpoint)
+      if (verschil < kleinsteVerschil) { kleinsteVerschil = verschil; keuze = modus }
+    } else if (min <= setpoint && max >= setpoint) {
+      kleinsteVerschil = 0
+      keuze = modus
+    }
+  }
+  return keuze && keuze.diagnostic_label
+}
+
+test('Dynamic ESS kan voor elk setpoint een passende modus kiezen', () => {
+  const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
+
+  assert.strictEqual(kiesModus(modi, 0), 'Standby/off', 'nul moet stilstand opleveren')
+  assert.strictEqual(kiesModus(modi, 8000), 'Laden', 'binnen ons bereik hoort de regelbare modus te winnen')
+  assert.strictEqual(kiesModus(modi, 11040), 'Laden', 'op de bovengrens past de regelbare modus nog precies')
+  // 3 x 32 A x 230 V: wat "laad nu" in Dynamic ESS als setpoint gebruikt. Zonder de
+  // vaste modus viel onze laadmodus hier af en bleef Standby over.
+  assert.strictEqual(kiesModus(modi, 22080), 'Laden maximaal', '"laad nu" moet laden, niet stilstaan')
+  assert.strictEqual(kiesModus(modi, 12000), 'Laden maximaal', 'net boven ons bereik hoort op vol vermogen uit te komen')
+})
+
+test('elke modus is vanaf elke andere bereikbaar', () => {
+  const beschrijving = JSON.parse(perId.get('cfg_ombc').systemDescription)
+  const ids = beschrijving.operationModes.map(m => m.id)
+  const paren = new Set(beschrijving.transitions.map(t => t.from + '->' + t.to))
+  for (const van of ids) {
+    for (const naar of ids) {
+      if (van === naar) continue
+      assert.ok(paren.has(van + '->' + naar),
+        `geen overgang van ${van} naar ${naar}; Dynamic ESS zoekt alleen in wat vanaf de actieve modus bereikbaar is`)
+    }
+  }
+})

@@ -20,6 +20,9 @@ const MAX_A = 16
 // factor 1.0 - lezen we dan alleen de factor, dan wordt 'uit' juist voluit laden.
 const MODE_STANDBY = '__MODE_STANDBY__'
 const MODE_LADEN = '__MODE_LADEN__'
+// Vaste modus op de bovengrens. Dynamic ESS kiest deze als hij meer vraagt dan onze
+// bereikmodus aankan; zie de toelichting bij de systeembeschrijving in build.py.
+const MODE_LADEN_MAX = '__MODE_LADEN_MAX__'
 
 
 // De s2-ombc-node stuurt twee soorten berichten op deze uitgang:
@@ -88,6 +91,9 @@ let ampere
 
 if (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label))) {
   ampere = 0
+} else if (modusId === MODE_LADEN_MAX) {
+  // Vaste modus: de factor zegt hier niets, het vermogen ligt vast op de bovengrens.
+  ampere = MAX_A
 } else if (typeof vermogenPerFaseW === 'number') {
   // Absoluut vermogen meegekregen: direct omrekenen.
   ampere = vermogenPerFaseW / FASESPANNING_V
@@ -102,7 +108,8 @@ if (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label
   return [null, null]
 }
 
-if (modusId !== '' && modusId !== MODE_STANDBY && modusId !== MODE_LADEN) {
+if (modusId !== '' && modusId !== MODE_STANDBY && modusId !== MODE_LADEN &&
+    modusId !== MODE_LADEN_MAX) {
   node.warn('onbekende modus-id ' + modusId + ' - behandeld als ' + Math.round(ampere * 10) / 10 +
     ' A. Klopt de systeembeschrijving in de s2-ombc-config nog met deze flow?')
 }

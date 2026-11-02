@@ -1,13 +1,24 @@
-// Begrenzer: alles wat naar de paal gaat eerst langs de lastverdeling.
+// Begrenzer: alles wat naar de paal gaat komt hier langs.
 //
-// Drie stuurders vragen om een laadstroom - handbediening, het tijdsblok en Dynamic
-// ESS - en elk van hen weet niets van de hoofdzekering. Die kennis zit op een plek:
-// hier. Zo hoeft geen van de drie aangepast te worden en is er maar een plaats waar
-// de grens wordt gelegd.
+// Rangorde, en die is bewust:
+//   Automatisch     -> Dynamic ESS beslist. Wij klemmen niet en bewaken niet.
+//   Handmatig       -> jij beslist, binnen de lastverdeling en met de fail-safe.
+//   Geplanned laden -> het tijdsblok beslist, met dezelfde twee vangnetten.
+//
+// Dynamic ESS gaat dus boven ons eigen laadalgoritme en boven onze fail-safes. Hij
+// kent het hele huis, de prijzen en de thuisbatterij; wij kennen alleen de paal. Zou
+// onze lastverdeling zijn setpoint afknijpen, dan rekent hij met vermogen dat hij
+// nooit krijgt en loopt zijn planning scheef.
 //
 // Binnen komt { topic, payload: { currentA } | { pause: true } } van een stuurder, of
-// { topic: 'lastverdeling' } van de lastverdelingsnode zodra de ruimte verandert. Dat
-// laatste is geen nieuwe vraag maar een seintje: de laatste vraag opnieuw doorrekenen.
+// een seintje dat geen nieuwe vraag is maar een reden om de laatste opnieuw door te
+// geven: 'lastverdeling' als de ruimte op de zekering verandert, en 'hartslag' elke
+// paar minuten.
+//
+// Die hartslag houdt de fail-safe van de schrijf-node gerust. Zonder hem leest die
+// stilte als een uitgevallen stuurder, terwijl stilte normaal is: zet je handmatig
+// een stroom, dan komt er daarna niets meer, en het tijdsblok meldt zich alleen bij
+// een wisseling. Eerder brak de fail-safe daardoor een lopende laadsessie af.
 //
 // Het topic gaat ONGEWIJZIGD door. De schrijf-node onderscheidt handbediening van de
 // rest (daar hoort geen fail-safe bij) en de bevestigingsnode herkent 'dess' om de
@@ -15,6 +26,7 @@
 
 const MIN_A = 6
 const MAX_A = 16
+const MODE_AUTO = 1
 
 const topic = String(msg.topic || '')
 const p = msg.payload || {}
@@ -23,10 +35,22 @@ const p = msg.payload || {}
 
 let vraag = flow.get('laadvraag') || null
 
-if (topic === 'lastverdeling') {
+if (topic === 'lastverdeling' || topic === 'hartslag') {
   if (!vraag) {
     node.status({ fill: 'grey', shape: 'ring', text: 'nog geen laadvraag om bij te stellen' })
     return null
+  }
+  // In Automatisch bepalen wij niets. Op een hartslag melden we alleen de stand
+  // waarop de paal al staat, met het topic van de energiemanager. Dat verandert niets
+  // - het is per definitie geen nieuwe waarde - maar het zet de fail-safe stil.
+  //
+  // Zonder dat zou een klok die nog liep van voor het omschakelen alsnog aflopen en
+  // een laadsessie van Dynamic ESS afbreken. Precies wat niet mag.
+  if (Number(flow.get('evMode')) === MODE_AUTO) {
+    node.status({ fill: 'grey', shape: 'ring', text: 'Automatisch: energiemanager stuurt' })
+    const limietMa = Number(flow.get('peblarLimietMa'))
+    if (topic !== 'hartslag' || !Number.isFinite(limietMa)) return null
+    return { topic: 'dess', payload: limietMa > 0 ? { currentMa: limietMa } : { pause: true } }
   }
 } else {
   const pauze = p.pause === true
@@ -44,8 +68,10 @@ if (topic === 'lastverdeling') {
 
 // Zolang de lastverdeling nog niets heeft gemeten laten we de vraag ongemoeid. Klemmen
 // op een waarde die we niet kennen is gokken, en de netmeter meldt zich binnen seconden.
+// En in Automatisch klemmen we sowieso niet: daar gaat Dynamic ESS voor.
+const stuurtDess = Number(flow.get('evMode')) === MODE_AUTO
 const maxRuwA = flow.get('lastMaxA')
-const maxA = Number.isFinite(Number(maxRuwA)) ? Number(maxRuwA) : null
+const maxA = !stuurtDess && Number.isFinite(Number(maxRuwA)) ? Number(maxRuwA) : null
 
 let stroomA = vraag.pauze ? 0 : vraag.gevraagdA
 let geklemd = false
@@ -64,7 +90,7 @@ node.status({
   shape: 'dot',
   text: (vraag.topic || 'vraag') + ': ' + (vraag.pauze ? 'pauze' : vraag.gevraagdA + ' A') +
     (geklemd ? ' -> ' + stroomA + ' A (zekering)' : '') +
-    (maxA === null ? ' · nog geen netmeting' : '')
+    (stuurtDess ? ' · Automatisch, niet geklemd' : (maxA === null ? ' · nog geen netmeting' : ''))
 })
 
 return {

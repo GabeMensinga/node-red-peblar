@@ -22,10 +22,16 @@ FASES = 3
 FASESPANNING_V = 230           # moet overeenkomen met fn_modus_naar_peblar.js
 VENSTER_BESTAND = "/data/peblar-state/venster.json"  # map wordt door deploy/sync.sh gemaakt
 
+# Welke D-Bus-diensten we uitlezen. Deze verschillen per installatie; staat er iets
+# anders bij jou, kies de dienst dan in de node zelf (dat vult hetzelfde veld in).
+# Zoek ze op met `dbus -y` op de GX: de netmeter heet com.victronenergy.grid.<iets>,
+# en het nummer erachter is zijn /DeviceInstance.
+EVCS_SERVICE = f"com.victronenergy.evcharger/{EVCS_INSTANCE}"
+NETMETER_SERVICE = "com.victronenergy.grid/1"
+
 MODE_STANDBY = "7c3f0a20-0000-4000-8000-000000000001"
 MODE_LADEN = "7c3f0a20-0000-4000-8000-000000000002"
-TRANS_UIT = "7c3f0a20-0000-4000-8000-000000000003"
-TRANS_AAN = "7c3f0a20-0000-4000-8000-000000000004"
+MODE_LADEN_MAX = "7c3f0a20-0000-4000-8000-000000000005"
 RESOURCE_ID = "7c3f0a20-1111-4000-8000-0000000000a1"
 
 
@@ -33,7 +39,9 @@ def fn(naam: str) -> str:
     """Leest een functiebestand en vult de modus-id's in, zodat de code en de
     systeembeschrijving nooit uit elkaar kunnen lopen."""
     tekst = (HERE / f"fn_{naam}.js").read_text()
-    return tekst.replace("__MODE_STANDBY__", MODE_STANDBY).replace("__MODE_LADEN__", MODE_LADEN)
+    return (tekst.replace("__MODE_STANDBY__", MODE_STANDBY)
+                 .replace("__MODE_LADEN_MAX__", MODE_LADEN_MAX)
+                 .replace("__MODE_LADEN__", MODE_LADEN))
 
 
 def vermogensbereik(min_w_per_fase: int, max_w_per_fase: int) -> list:
@@ -66,14 +74,39 @@ SYSTEEMBESCHRIJVING = {
                                             (MAX_STROOM_MA // 1000) * FASESPANNING_V),
             "abnormal_condition_only": False,
         },
+        # Dezelfde bovengrens, maar als VAST vermogen in plaats van een bereik.
+        #
+        # Dynamic ESS klemt zijn setpoint niet op het bereik dat wij melden: een
+        # bereikmodus komt alleen in aanmerking als het setpoint er precies binnen
+        # valt (p_min <= setpoint <= p_max in evcs_delegate._approach_setpoint).
+        # Vraagt hij meer dan wij kunnen - "laad nu" rekent met 3 x 32 A = 22080 W -
+        # dan valt onze laadmodus af en blijft alleen Standby over. Die wint dan op
+        # het kleinste verschil, en omdat we daar al in staan stuurt hij zelfs geen
+        # instructie: er gebeurt niets, zonder melding.
+        #
+        # Een vaste modus doet wel mee in die verschilvergelijking. Bij 22080 W is
+        # het verschil hier 11040 W tegen 22080 W voor Standby, dus wint deze. Blijft
+        # het setpoint binnen ons bereik, dan wint de bereikmodus hierboven gewoon,
+        # want die krijgt verschil 0. Zo blijft een echt schema fijnregelbaar.
+        {
+            "id": MODE_LADEN_MAX,
+            "diagnostic_label": "Laden maximaal",
+            "power_ranges": vermogensbereik((MAX_STROOM_MA // 1000) * FASESPANNING_V,
+                                            (MAX_STROOM_MA // 1000) * FASESPANNING_V),
+            "abnormal_condition_only": False,
+        },
     ],
-    # Heen en terug mag altijd; de pauzelimiet van de Peblar (3 per 10 min) wordt
-    # door de schrijf-node bewaakt, niet door S2.
+    # Van elke modus naar elke andere, want Dynamic ESS zoekt alleen in de modi die
+    # vanaf de actieve bereikbaar zijn. De pauzelimiet van de Peblar (3 per 10 min)
+    # wordt door de schrijf-node bewaakt, niet door S2.
     "transitions": [
-        {"id": TRANS_UIT, "from": MODE_LADEN, "to": MODE_STANDBY,
-         "abnormal_condition_only": False, "blocking_timers": [], "start_timers": []},
-        {"id": TRANS_AAN, "from": MODE_STANDBY, "to": MODE_LADEN,
-         "abnormal_condition_only": False, "blocking_timers": [], "start_timers": []},
+        {"id": f"7c3f0a20-0000-4000-8000-00000000001{i}", "from": van, "to": naar,
+         "abnormal_condition_only": False, "blocking_timers": [], "start_timers": []}
+        for i, (van, naar) in enumerate([
+            (MODE_STANDBY, MODE_LADEN), (MODE_STANDBY, MODE_LADEN_MAX),
+            (MODE_LADEN, MODE_STANDBY), (MODE_LADEN, MODE_LADEN_MAX),
+            (MODE_LADEN_MAX, MODE_STANDBY), (MODE_LADEN_MAX, MODE_LADEN),
+        ])
     ],
     "timers": [],
 }
@@ -139,6 +172,12 @@ nodes.append({
         "3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n"
         "4. Gepland laden - binnen een gekozen tijdsblok laden.\n"
         "5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n\n"
+        "WIE STUURT ER, EN IN WELKE VOLGORDE:\n"
+        "- Automatisch (Mode 1): Dynamic ESS, via S2. Die gaat boven alles. Wij klemmen\n"
+        "  niet en onze fail-safe staat uit; hij bewaakt zichzelf.\n"
+        "- Handmatig (Mode 0): jij, via de knoppen in VRM.\n"
+        "- Geplanned laden (Mode 2): het tijdsblok hieronder.\n"
+        "Bij die laatste twee gelden wel de lastverdeling en de fail-safe.\n\n"
         "VOORDAT JE DIT AANZET:\n"
         "- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n"
         "  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n"
@@ -152,8 +191,9 @@ nodes.append({
         "- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n"
         "  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n"
         "- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n"
-        "- bij Lastverdeling: je netmeter kiezen in de drie meter-nodes, en de waarde\n"
-        "  van je hoofdzekering bovenin 'Ruimte op de zekering'.\n"
+        "- de D-Bus-diensten bovenin build.py: de virtuele lader en de netmeter.\n"
+        "- bij Lastverdeling: de waarde van je hoofdzekering bovenin de node\n"
+        "  'Ruimte op de zekering'.\n"
     ),
 })
 
@@ -227,7 +267,7 @@ G4 = "grp_laadnu"   # de laad-nu-nodes staan hieronder, maar horen bij hun eigen
 nodes.append({
     "id": G3, "type": "group", "z": TAB, "name": "Aansturing van de echte lader",
     "style": {"label": True}, "nodes": [
-        "lk_in_ev_control", "lk_in_instr", "lk_in_laadvraag", "fn_handbediening",
+        "lk_in_ev_control", "lk_in_instr", "lk_in_laadvraag", "inj_hartslag", "fn_handbediening",
         "fn_modus_s2", "fn_begrenzer", "peblar_write", "fn_bevestiging",
         "dbg_bevestiging", "catch_fouten", "dbg_fout",
         "in_modus", "fn_modus", "lk_out_modus_antwoord",
@@ -244,6 +284,15 @@ nodes += [
     # de bovengrens legt, zodat geen van de drie stuurders dat zelf hoeft te weten.
     function_node("fn_begrenzer", "Lastverdeling toepassen", "begrenzer",
                   620, 890, 1, [["peblar_write"]], G3),
+    # Dynamic ESS herhaalt een ongewijzigd setpoint niet, dus zonder dit zou de
+    # fail-safe van de schrijf-node een lopende laadsessie na een half uur afbreken.
+    # De begrenzer geeft de laatste laadvraag alleen door als de energiemanager nog
+    # een levensteken geeft; blijft dat uit, dan doet de fail-safe gewoon zijn werk.
+    {"id": "inj_hartslag", "type": "inject", "z": TAB, "g": G3, "name": "elke 5 min: hartslag",
+     "props": [{"p": "payload"}, {"p": "topic", "vt": "str"}],
+     "repeat": "300", "crontab": "", "once": True, "onceDelay": "30",
+     "topic": "hartslag", "payload": "", "payloadType": "date",
+     "x": 150, "y": 1080, "wires": [["fn_begrenzer"]]},
     function_node("fn_handbediening", "Handbediening -> Peblar", "handbediening",
                   360, 840, 1, [["fn_begrenzer"]], G3),
     # Tweede uitgang beantwoordt een ModeRequest met de modus die de paal nu draait.
@@ -254,19 +303,17 @@ nodes += [
      "name": "Peblar: laadstroom zetten", "charger": "cfg_peblar", "action": "current",
      "unit": "mA", "dryRun": True, "writeThresholdMa": 500, "maxCurrentMa": 0,
      "minStartMa": MIN_STROOM_A * 1000, "maxPauses": 3, "pauseWindowMin": 10,
-     "failSafeS": 1800, "failSafeMa": 0,
+     "failSafeS": 900, "failSafeMa": 0,
      "x": 650, "y": 890, "wires": [["fn_bevestiging"]]},
     # Tweede uitgang gaat terug naar s2-ombc: ModeConfirmation, zodat de CEM weet dat
     # zijn instructie echt is uitgevoerd in plaats van te blijven wachten.
     function_node("fn_bevestiging", "Bevestiging op terugkoppeling", "bevestiging",
                   900, 890, 2, [["dbg_bevestiging"], ["s2_ombc"]], G3),
     debug_node("dbg_bevestiging", "Bevestiging", 1000, 970, G3, status="payload.reden"),
-    # Leest de modus van onze eigen virtuele lader. Service en pad moeten een keer
-    # gekozen worden in de node: het device-instance verschilt per installatie en
-    # verandert als je deze flow opnieuw importeert.
+    # Leest de modus van onze eigen virtuele lader.
     {"id": "in_modus", "type": "victron-input-evcharger", "z": TAB, "g": G3,
      "name": "VRM-modus lezen", "outputs": 1, "client": "victron-client-id",
-     "service": "", "path": "/Mode", "serviceObj": None, "pathObj": None,
+     "service": EVCS_SERVICE, "path": "/Mode", "serviceObj": None, "pathObj": None,
      "initial": None, "onlyChanges": False, "roundValues": "no", "rateLimit": 0,
      "x": 200, "y": 1000, "wires": [["fn_modus"]]},
     function_node("fn_modus", "Modus onthouden", "modus_onthouden", 450, 1000, 1,
@@ -412,24 +459,24 @@ nodes.append({
 def netmeter(nid, fase, y):
     return {"id": nid, "type": "victron-input-gridmeter", "z": TAB, "g": G6,
             "name": f"Net {fase} (A)", "outputs": 1, "client": "victron-client-id",
-            "service": "", "path": f"/Ac/{fase}/Current", "serviceObj": None, "pathObj": None,
+            "service": NETMETER_SERVICE, "path": f"/Ac/{fase}/Current", "serviceObj": None, "pathObj": None,
             "initial": None, "onlyChanges": False, "roundValues": "no", "rateLimit": 2,
             "x": 200, "y": y, "wires": [["fn_last"]]}
 
 
 nodes += [
     {"id": "cmt_last", "type": "comment", "z": TAB, "g": G6,
-     "name": "Kies hier je netmeter (3x) voordat je dit gebruikt",
+     "name": "Controleer of dit je netmeter is",
      "info": (
-         "De drie nodes hieronder lezen de stroom per fase van je netmeter. Service is\n"
-         "leeg gelaten: kies die een keer in elke node, want welke meter dat is verschilt\n"
-         "per installatie.\n\n"
+         "De drie nodes hieronder lezen de stroom per fase van je netmeter. Er staat al\n"
+         "een dienst ingevuld; klopt die niet voor jouw installatie, kies hem dan in de\n"
+         "node zelf.\n\n"
          "Zolang er geen meting binnenkomt klemt de begrenzer niets af en werkt de flow\n"
          "precies zoals daarvoor. Zet in fn_lastverdeling de waarde van je hoofdzekering;\n"
          "hij staat op 25 A per fase met 2 A marge.\n\n"
-         "Dit geldt in alle drie de modi. In Automatisch hoort de energiemanager binnen\n"
-         "de grenzen te blijven, maar een zekering wil je niet van een aanname laten\n"
-         "afhangen."
+         "Dit geldt voor Handmatig en Geplanned laden. In Automatisch gaat Dynamic ESS\n"
+         "voor: die kent het hele huis en de prijzen, en zou van slag raken als wij zijn\n"
+         "setpoint stilletjes afknijpen."
      ),
      "x": 400, "y": 1880, "wires": []},
     netmeter("gm_l1", "L1", 1940),
@@ -471,7 +518,7 @@ POSITIES = {
     # rechts de paal en de terugkoppeling.
     "lk_in_ev_control": (150, 780), "fn_handbediening": (400, 780),
     "lk_in_instr": (150, 850), "fn_modus_s2": (400, 850),
-    "lk_in_laadvraag": (150, 920),
+    "lk_in_laadvraag": (150, 920), "inj_hartslag": (150, 1080),
     "fn_begrenzer": (650, 810), "peblar_write": (880, 810),
     "fn_bevestiging": (880, 890), "dbg_bevestiging": (1080, 890),
     "lk_out_modus_antwoord": (650, 960),
