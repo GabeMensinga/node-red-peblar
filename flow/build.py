@@ -29,6 +29,13 @@ VENSTER_BESTAND = "/data/peblar-state/venster.json"  # map wordt door deploy/syn
 # een import weer stil en lijkt alles stuk.
 DRY_RUN = os.environ.get("PEBLAR_DRYRUN", "1") != "0"
 
+# Kan deze paal tijdens het laden van drie fasen naar een overschakelen? Niet elke
+# Peblar heeft die hardware, en de API negeert Force1Phase dan STILZWIJGEND. Melden we
+# de eenfasige modi toch, dan laadt hij op driemaal het vermogen dat de energiemanager
+# inplant. De leesnode controleert dit na en waarschuwt; zet dit op False zodra die
+# waarschuwing komt. Je ziet het ook in de systeeminstellingen van de paal zelf.
+EENFASIG = os.environ.get("PEBLAR_EENFASIG", "1") != "0"
+
 # Welke D-Bus-diensten we uitlezen. Deze verschillen per installatie; staat er iets
 # anders bij jou, kies de dienst dan in de node zelf (dat vult hetzelfde veld in).
 # Zoek ze op met `dbus -y` op de GX: de netmeter heet com.victronenergy.grid.<iets>,
@@ -83,6 +90,9 @@ W_1F_MIN = MIN_STROOM_A * FASESPANNING_V            # 1380 W
 W_1F_MAX = MAX_STROOM_A * FASESPANNING_V            # 3680 W
 
 
+ALLE_MODI = [MODE_STANDBY, MODE_LADEN, MODE_LADEN_MAX] + (
+    [MODE_LADEN_1F, MODE_LADEN_1F_MAX] if EENFASIG else [])
+
 SYSTEEMBESCHRIJVING = {
     "operationModes": [
         {
@@ -117,9 +127,13 @@ SYSTEEMBESCHRIJVING = {
             "power_ranges": vermogensbereik(W_3F_MAX, W_3F_MAX),
             "abnormal_condition_only": False,
         },
+    ] + ([
         # Eenfasig. Driefasig kan niet onder 4140 W - 6 A is de ondergrens van de
         # laadstandaard en die geldt per fase - en dat is te grof als er nog maar een
         # paar kWh bij hoeft. Op een fase begint het bij 1380 W.
+        #
+        # Overschakelen mag tijdens het laden: "If charging is already ongoing, a
+        # switch-over from 3 to 1 phase is done automatically by the charger."
         {
             "id": MODE_LADEN_1F,
             "diagnostic_label": "Laden op 1 fase",
@@ -135,7 +149,7 @@ SYSTEEMBESCHRIJVING = {
             "power_ranges": vermogensbereik(W_1F_MAX, W_1F_MAX),
             "abnormal_condition_only": False,
         },
-    ],
+    ] if EENFASIG else []),
     # Van elke modus naar elke andere, want Dynamic ESS zoekt alleen in de modi die
     # vanaf de actieve bereikbaar zijn. De pauzelimiet van de Peblar (3 per 10 min)
     # wordt door de schrijf-node bewaakt, niet door S2.
@@ -144,8 +158,8 @@ SYSTEEMBESCHRIJVING = {
          "abnormal_condition_only": False, "blocking_timers": [], "start_timers": []}
         for i, (van, naar) in enumerate(
             (a, b)
-            for a in (MODE_STANDBY, MODE_LADEN, MODE_LADEN_MAX, MODE_LADEN_1F, MODE_LADEN_1F_MAX)
-            for b in (MODE_STANDBY, MODE_LADEN, MODE_LADEN_MAX, MODE_LADEN_1F, MODE_LADEN_1F_MAX)
+            for a in ALLE_MODI
+            for b in ALLE_MODI
             if a != b
         )
     ],

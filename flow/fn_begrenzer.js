@@ -99,4 +99,10 @@ node.status({
 const opdracht = stroomA > 0 ? { currentA: stroomA } : { pause: true }
 if (stroomA > 0 && vraag.force1Phase !== undefined) opdracht.force1Phase = vraag.force1Phase
 
+// Vastleggen wat we gevraagd hebben. De leesnode vergelijkt dat straks met de fasen
+// waar werkelijk stroom over loopt: een paal die geen fasen kan wisselen negeert
+// Force1Phase STILZWIJGEND, en dan laden we op driemaal het vermogen dat de
+// energiemanager heeft ingepland zonder dat iets dat meldt.
+flow.set('gevraagd1Fase', opdracht.force1Phase === undefined ? null : opdracht.force1Phase)
+
 return { topic: vraag.topic, payload: opdracht }

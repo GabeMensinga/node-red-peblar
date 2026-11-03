@@ -85,13 +85,15 @@ test('de drie stuurders komen allemaal bij de begrenzer uit', () => {
   assert.ok(bronnen.includes('lk_out_last'), 'de lastverdeling stoot de begrenzer niet aan')
 })
 
-test('de modus-ids in de code en in de systeembeschrijving zijn dezelfde', () => {
-  const ombc = JSON.parse(perId.get('cfg_ombc').systemDescription)
-  const ids = ombc.operationModes.map(m => m.id)
-  for (const node of flow.filter(n => n.type === 'function')) {
-    for (const id of String(node.func).match(/'7c3f0a20-0000[^']*'/g) || []) {
-      assert.ok(ids.includes(id.slice(1, -1)), `${node.name} gebruikt modus-id ${id} dat niet in de OMBC-config staat`)
-    }
+test('elke aangeboden modus kan de flow ook echt uitvoeren', () => {
+  // Deze richting is de gevaarlijke: bieden we een modus aan die de vertaalnode niet
+  // kent, dan stuurt de energiemanager een instructie waar niets mee gebeurt.
+  // Andersom mag wel - met PEBLAR_EENFASIG=0 kent de code modi die niet worden
+  // aangeboden, en die tak wordt dan simpelweg nooit bereikt.
+  const ids = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes.map(m => m.id)
+  const code = flow.filter(n => n.type === 'function').map(n => String(n.func)).join('\n')
+  for (const id of ids) {
+    assert.ok(code.includes(id), `modus ${id} wordt aangeboden maar komt in geen enkele functienode voor`)
   }
 })
 
@@ -119,9 +121,13 @@ function kiesModus (modi, setpoint) {
 test('Dynamic ESS kan voor elk setpoint een passende modus kiezen', () => {
   const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
 
+  const eenfasig = modi.some(m => m.id.endsWith('006'))
+
   assert.strictEqual(kiesModus(modi, 0), 'Standby/off', 'nul moet stilstand opleveren')
-  assert.strictEqual(kiesModus(modi, 2000), 'Laden op 1 fase', 'te weinig voor drie fasen, genoeg voor een')
-  assert.strictEqual(kiesModus(modi, 3900), 'Laden op 1 fase, maximaal', 'het gat tussen 3680 en 4140 W moet gedicht zijn')
+  if (eenfasig) {
+    assert.strictEqual(kiesModus(modi, 2000), 'Laden op 1 fase', 'te weinig voor drie fasen, genoeg voor een')
+    assert.strictEqual(kiesModus(modi, 3900), 'Laden op 1 fase, maximaal', 'het gat tussen 3680 en 4140 W moet gedicht zijn')
+  }
   assert.strictEqual(kiesModus(modi, 8000), 'Laden', 'binnen ons driefasige bereik hoort de regelbare modus te winnen')
   assert.strictEqual(kiesModus(modi, 11040), 'Laden', 'op de bovengrens past de regelbare modus nog precies')
   // 3 x 32 A x 230 V: wat "laad nu" in Dynamic ESS als setpoint gebruikt. Zonder de
@@ -130,20 +136,32 @@ test('Dynamic ESS kan voor elk setpoint een passende modus kiezen', () => {
   assert.strictEqual(kiesModus(modi, 12000), 'Laden maximaal', 'net boven ons bereik hoort op vol vermogen uit te komen')
 })
 
+// De laagste grens waarop we iets kunnen: 1380 W eenfasig, of 4140 W als deze paar
+// geen fasen kan wisselen en met PEBLAR_EENFASIG=0 is gebouwd.
+function ondergrensW (modi) {
+  const laagste = modi
+    .map(m => m.power_ranges.reduce((t, r) => t + r.start_of_range, 0))
+    .filter(w => w > 0)
+  return Math.min.apply(null, laagste)
+}
+
 test('geen enkel setpoint boven de ondergrens valt stil', () => {
   const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
-  // Vanaf 1380 W (6 A op een fase) kunnen we iets. Daaronder is stilstand juist goed:
-  // een auto laadt niet onder 6 A, dus langzamer bestaat niet.
+  const vanaf = ondergrensW(modi)
   const stil = []
-  for (let w = 1380; w <= 23000; w += 20) {
+  for (let w = vanaf; w <= 23000; w += 20) {
     if (kiesModus(modi, w) === 'Standby/off') stil.push(w)
   }
   assert.deepStrictEqual(stil, [], 'bij deze vermogens kiest Dynamic ESS stilstand terwijl laden kan')
 })
 
 test('onder de ondergrens kiest hij juist wel stilstand', () => {
+  // Daar is stilstand het goede antwoord: een auto laadt niet onder 6 A, dus
+  // langzamer bestaat niet. Tot op de helft van de ondergrens ligt Standby ook
+  // echt het dichtst bij wat gevraagd wordt.
   const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
-  for (const w of [0, 100, 500, 689]) {
+  const vanaf = ondergrensW(modi)
+  for (const w of [0, 100, Math.floor(vanaf / 2) - 1]) {
     assert.strictEqual(kiesModus(modi, w), 'Standby/off', w + ' W is te weinig om te laden')
   }
 })

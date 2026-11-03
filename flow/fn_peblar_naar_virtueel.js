@@ -77,6 +77,27 @@ flow.set('peblarLimietMa', s.currentLimitMa)
 // bindend en zou rekenen met de limiet ruimte laten zien die er niet is.
 flow.set('peblarStroomA', velden['/Current'])
 
+// --- Doet de paal wat we vroegen qua fasen? -------------------------------------------
+// Force1Phase wordt stilzwijgend genegeerd door een paal die geen fasen kan wisselen
+// (zo staat het in de Peblar-documentatie). Dat is niet onschuldig: we melden de
+// energiemanager dan een bereik van 1380-3680 W terwijl er driefasig geladen wordt,
+// oftewel drie keer zoveel. Daarom meten we het na in plaats van het aan te nemen.
+const gevraagd1Fase = flow.get('gevraagd1Fase')
+if (gevraagd1Fase !== null && gevraagd1Fase !== undefined && s.charging) {
+  const ladendeFasen = (s.currentPhasesMa || [])
+    .filter(v => typeof v === 'number' && v > 1000).length
+  const werkt = gevraagd1Fase ? ladendeFasen <= 1 : ladendeFasen > 1
+  if (flow.get('eenfaseWerkt') !== werkt) {
+    flow.set('eenfaseWerkt', werkt)
+    if (!werkt && gevraagd1Fase) {
+      node.warn('gevraagd om op 1 fase te laden, maar er loopt stroom over ' + ladendeFasen +
+        ' fasen. Deze paal kan de fasen niet wisselen; zet EENFASIG op False in ' +
+        'flow/build.py en bouw de flow opnieuw, anders laadt hij op driemaal het ' +
+        'vermogen dat Dynamic ESS inplant.')
+    }
+  }
+}
+
 // --- Modus melden aan de energiemanager ----------------------------------------------
 // De CEM stuurt pas instructies als hij weet in welke bedrijfsmodus wij staan, en wij
 // melden dat normaal pas nadat we een instructie hebben uitgevoerd. Dat is een kip-en-ei
