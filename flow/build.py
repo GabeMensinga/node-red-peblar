@@ -300,8 +300,10 @@ nodes += [
 G2 = "grp_metingen"
 nodes.append({
     "id": G2, "type": "group", "z": TAB, "name": "Metingen van de echte lader",
-    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen", "lk_out_modus", "dbg_peblar"],
-    "x": 54, "y": 519, "w": 1092, "h": 202,
+    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen",
+                                        "lk_out_modus", "dbg_peblar", "inj_systeem",
+                                        "peblar_systeem", "dbg_systeem"],
+    "x": 54, "y": 519, "w": 1092, "h": 242,
 })
 
 nodes += [
@@ -315,6 +317,18 @@ nodes += [
     link_out("lk_out_modus", "modus melden", 830, 660, G2, ["lk_in_modus_melden"]),
     link_out("lk_out_metingen", "metingen", 830, 600, G2, ["lk_in_metingen"]),
     debug_node("dbg_peblar", "Peblar: status", 830, 670, G2, status="payload.cpState", aan=False),
+
+    # Eenmalige diagnose. Hierin staat of deze paal fasen kan wisselen: zo niet, dan
+    # negeert hij Force1Phase stilzwijgend en kloppen de eenfasige modi niet. Druk hem
+    # een keer in en kijk in het debugvenster wat er bij de fasen staat.
+    {"id": "inj_systeem", "type": "inject", "z": TAB, "g": G2, "name": "systeeminfo opvragen",
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
+     "topic": "", "payload": "", "payloadType": "date",
+     "x": 200, "y": 700, "wires": [["peblar_systeem"]]},
+    {"id": "peblar_systeem", "type": "peblar-read", "z": TAB, "g": G2,
+     "name": "Peblar: systeeminfo", "charger": "cfg_peblar", "resource": "system",
+     "intervalS": 0, "x": 460, "y": 700, "wires": [["dbg_systeem"]]},
+    debug_node("dbg_systeem", "Peblar: systeeminfo", 760, 700, G2, status="payload"),
 ]
 
 # --- groep 3: aansturing --------------------------------------------------------------
@@ -552,7 +566,7 @@ nodes += [
 
 GROEPEN = {
     G1: (40, 420),
-    G2: (500, 180),
+    G2: (500, 220),
     G3: (720, 380),
     G4: (1140, 160),
     G5: (1340, 460),
@@ -570,6 +584,7 @@ POSITIES = {
     # groep 2 - metingen
     "peblar_read": (200, 560), "fn_naar_virtueel": (500, 580),
     "lk_out_metingen": (790, 560), "lk_out_modus": (790, 620), "dbg_peblar": (980, 560),
+    "inj_systeem": (200, 690), "peblar_systeem": (460, 690), "dbg_systeem": (760, 690),
     # groep 3 - aansturing: links de drie stuurders, in het midden de begrenzer,
     # rechts de paal en de terugkoppeling.
     "lk_in_ev_control": (150, 780), "fn_handbediening": (400, 780),

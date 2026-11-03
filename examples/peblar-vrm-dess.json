@@ -284,12 +284,15 @@
       "fn_naar_virtueel",
       "lk_out_metingen",
       "lk_out_modus",
-      "dbg_peblar"
+      "dbg_peblar",
+      "inj_systeem",
+      "peblar_systeem",
+      "dbg_systeem"
     ],
     "x": 54,
     "y": 500,
     "w": 1200,
-    "h": 180
+    "h": 220
   },
   {
     "id": "peblar_read",
@@ -376,6 +379,66 @@
     "y": 560,
     "wires": [],
     "statusVal": "payload.cpState",
+    "statusType": "auto"
+  },
+  {
+    "id": "inj_systeem",
+    "type": "inject",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "systeeminfo opvragen",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 200,
+    "y": 690,
+    "wires": [
+      [
+        "peblar_systeem"
+      ]
+    ]
+  },
+  {
+    "id": "peblar_systeem",
+    "type": "peblar-read",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "Peblar: systeeminfo",
+    "charger": "cfg_peblar",
+    "resource": "system",
+    "intervalS": 0,
+    "x": 460,
+    "y": 690,
+    "wires": [
+      [
+        "dbg_systeem"
+      ]
+    ]
+  },
+  {
+    "id": "dbg_systeem",
+    "type": "debug",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "Peblar: systeeminfo",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 760,
+    "y": 690,
+    "wires": [],
+    "statusVal": "payload",
     "statusType": "auto"
   },
   {
