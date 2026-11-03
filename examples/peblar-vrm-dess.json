@@ -59,7 +59,8 @@
       "dbg_s2_instr",
       "lk_out_instr",
       "fn_cem",
-      "lk_in_modus_melden"
+      "lk_in_modus_melden",
+      "lk_in_bevestiging"
     ],
     "x": 54,
     "y": 40,
@@ -467,12 +468,14 @@
       "dbg_fout",
       "in_modus",
       "fn_modus",
-      "lk_out_modus_antwoord"
+      "lk_out_modus_antwoord",
+      "lk_out_bevestiging",
+      "lk_out_modus_venster"
     ],
     "x": 54,
-    "y": 720,
+    "y": 760,
     "w": 1200,
-    "h": 380
+    "h": 420
   },
   {
     "id": "lk_in_ev_control",
@@ -484,7 +487,7 @@
       "lk_out_ev_control"
     ],
     "x": 150,
-    "y": 780,
+    "y": 850,
     "wires": [
       [
         "fn_handbediening"
@@ -501,7 +504,7 @@
       "lk_out_instr"
     ],
     "x": 150,
-    "y": 850,
+    "y": 920,
     "wires": [
       [
         "fn_modus_s2"
@@ -519,7 +522,7 @@
       "lk_out_last"
     ],
     "x": 150,
-    "y": 920,
+    "y": 990,
     "wires": [
       [
         "fn_begrenzer"
@@ -539,7 +542,7 @@
     "finalize": "",
     "libs": [],
     "x": 650,
-    "y": 810,
+    "y": 880,
     "wires": [
       [
         "peblar_write"
@@ -569,7 +572,7 @@
     "payload": "",
     "payloadType": "date",
     "x": 150,
-    "y": 1080,
+    "y": 1150,
     "wires": [
       [
         "fn_begrenzer"
@@ -589,7 +592,7 @@
     "finalize": "",
     "libs": [],
     "x": 400,
-    "y": 780,
+    "y": 850,
     "wires": [
       [
         "fn_begrenzer"
@@ -609,7 +612,7 @@
     "finalize": "",
     "libs": [],
     "x": 400,
-    "y": 850,
+    "y": 920,
     "wires": [
       [
         "fn_begrenzer"
@@ -630,7 +633,7 @@
       "lk_in_modus_melden"
     ],
     "x": 650,
-    "y": 960,
+    "y": 1030,
     "wires": []
   },
   {
@@ -651,7 +654,7 @@
     "failSafeS": 900,
     "failSafeMa": 0,
     "x": 880,
-    "y": 810,
+    "y": 880,
     "wires": [
       [
         "fn_bevestiging"
@@ -671,13 +674,13 @@
     "finalize": "",
     "libs": [],
     "x": 880,
-    "y": 890,
+    "y": 960,
     "wires": [
       [
         "dbg_bevestiging"
       ],
       [
-        "s2_ombc"
+        "lk_out_bevestiging"
       ]
     ]
   },
@@ -694,7 +697,7 @@
     "complete": "payload",
     "targetType": "msg",
     "x": 1080,
-    "y": 890,
+    "y": 960,
     "wires": [],
     "statusVal": "payload.reden",
     "statusType": "auto"
@@ -716,7 +719,7 @@
     "roundValues": "no",
     "rateLimit": 0,
     "x": 150,
-    "y": 1020,
+    "y": 1090,
     "wires": [
       [
         "fn_modus"
@@ -736,10 +739,10 @@
     "finalize": "",
     "libs": [],
     "x": 400,
-    "y": 1020,
+    "y": 1090,
     "wires": [
       [
-        "fn_venster"
+        "lk_out_modus_venster"
       ]
     ]
   },
@@ -755,7 +758,7 @@
     ],
     "uncaught": false,
     "x": 650,
-    "y": 1080,
+    "y": 1150,
     "wires": [
       [
         "dbg_fout"
@@ -775,7 +778,7 @@
     "complete": "error",
     "targetType": "msg",
     "x": 880,
-    "y": 1080,
+    "y": 1150,
     "wires": []
   },
   {
@@ -796,7 +799,7 @@
     "payload": "{\"instance\": 100, \"aan\": true}",
     "payloadType": "json",
     "x": 170,
-    "y": 1970,
+    "y": 2060,
     "wires": [
       [
         "fn_laadnu"
@@ -821,7 +824,7 @@
     "payload": "{\"instance\": 100, \"aan\": false}",
     "payloadType": "json",
     "x": 170,
-    "y": 2030,
+    "y": 2120,
     "wires": [
       [
         "fn_laadnu"
@@ -841,7 +844,7 @@
     "finalize": "",
     "libs": [],
     "x": 430,
-    "y": 2000,
+    "y": 2090,
     "wires": [
       [
         "exec_vrmflags"
@@ -862,7 +865,7 @@
     "winHide": false,
     "oldrc": false,
     "x": 700,
-    "y": 2000,
+    "y": 2090,
     "wires": [
       [
         "dbg_laadnu"
@@ -884,7 +887,7 @@
     "complete": "payload",
     "targetType": "msg",
     "x": 960,
-    "y": 2000,
+    "y": 2090,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"
@@ -906,9 +909,9 @@
       "dbg_laadnu"
     ],
     "x": 54,
-    "y": 1920,
+    "y": 2000,
     "w": 1200,
-    "h": 160
+    "h": 180
   },
   {
     "id": "grp_venster",
@@ -933,10 +936,11 @@
       "file_venster",
       "inj_herstel",
       "file_lezen",
-      "json_herstel"
+      "json_herstel",
+      "lk_in_modus_venster"
     ],
     "x": 54,
-    "y": 1140,
+    "y": 1220,
     "w": 1200,
     "h": 460
   },
@@ -948,7 +952,7 @@
     "name": "Kies een tijdsblok om binnen te laden",
     "info": "De schakelaar hieronder verschijnt in VRM en op de Remote Console, zodat je het\ntijdsblok ook zonder Node-RED kunt kiezen.\n\nEen blok kiezen zet gepland laden aan; 'niet gepland laden' zet het weer uit.\nBinnen het blok laadt hij op de ingestelde stroom (standaard 16 A), erbuiten\npauzeert hij. De beslissing valt elke minuut opnieuw.\n\nStaat de lader in VRM op Auto, dan doet dit blok niets: dan bepaalt de\nenergiemanager zelf wanneer er geladen wordt.",
     "x": 400,
-    "y": 1180,
+    "y": 1260,
     "wires": []
   },
   {
@@ -969,7 +973,7 @@
     "switch_1_show_ui_input": 1,
     "switch_1_passthrough_mode": "auto_only",
     "x": 170,
-    "y": 1300,
+    "y": 1380,
     "wires": [
       [],
       [
@@ -995,7 +999,7 @@
     "payload": "0",
     "payloadType": "num",
     "x": 170,
-    "y": 1360,
+    "y": 1440,
     "wires": [
       [
         "fn_venster"
@@ -1020,7 +1024,7 @@
     "payload": "1",
     "payloadType": "num",
     "x": 170,
-    "y": 1410,
+    "y": 1490,
     "wires": [
       [
         "fn_venster"
@@ -1045,7 +1049,7 @@
     "payload": "2",
     "payloadType": "num",
     "x": 170,
-    "y": 1460,
+    "y": 1540,
     "wires": [
       [
         "fn_venster"
@@ -1074,7 +1078,7 @@
     "payload": "{\"actief\":false}",
     "payloadType": "json",
     "x": 170,
-    "y": 1510,
+    "y": 1590,
     "wires": [
       [
         "fn_venster"
@@ -1104,7 +1108,7 @@
     "payload": "",
     "payloadType": "date",
     "x": 170,
-    "y": 1560,
+    "y": 1640,
     "wires": [
       [
         "fn_venster"
@@ -1124,7 +1128,7 @@
     "finalize": "",
     "libs": [],
     "x": 520,
-    "y": 1410,
+    "y": 1490,
     "wires": [
       [
         "lk_out_venster",
@@ -1146,7 +1150,7 @@
       "lk_in_laadvraag"
     ],
     "x": 800,
-    "y": 1410,
+    "y": 1490,
     "wires": []
   },
   {
@@ -1162,7 +1166,7 @@
     "complete": "payload",
     "targetType": "msg",
     "x": 800,
-    "y": 1490,
+    "y": 1570,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"
@@ -1176,7 +1180,7 @@
     "action": "str",
     "property": "payload",
     "x": 800,
-    "y": 1360,
+    "y": 1440,
     "wires": [
       [
         "file_venster"
@@ -1196,7 +1200,7 @@
     "overwriteFile": "true",
     "encoding": "none",
     "x": 1000,
-    "y": 1360,
+    "y": 1440,
     "wires": [
       []
     ]
@@ -1220,7 +1224,7 @@
     "payload": "",
     "payloadType": "date",
     "x": 170,
-    "y": 1230,
+    "y": 1310,
     "wires": [
       [
         "file_lezen"
@@ -1241,7 +1245,7 @@
     "encoding": "none",
     "allProps": false,
     "x": 430,
-    "y": 1230,
+    "y": 1310,
     "wires": [
       [
         "json_herstel"
@@ -1257,7 +1261,7 @@
     "action": "obj",
     "property": "payload",
     "x": 700,
-    "y": 1230,
+    "y": 1310,
     "wires": [
       [
         "fn_venster"
@@ -1282,7 +1286,7 @@
       "dbg_last"
     ],
     "x": 54,
-    "y": 1640,
+    "y": 1720,
     "w": 1200,
     "h": 240
   },
@@ -1294,7 +1298,7 @@
     "name": "Controleer of dit je netmeter is",
     "info": "De drie nodes hieronder lezen de stroom per fase van je netmeter. Er staat al\neen dienst ingevuld; klopt die niet voor jouw installatie, kies hem dan in de\nnode zelf.\n\nZolang er geen meting binnenkomt klemt de begrenzer niets af en werkt de flow\nprecies zoals daarvoor. Zet in fn_lastverdeling de waarde van je hoofdzekering;\nhij staat op 25 A per fase met 2 A marge.\n\nDit geldt voor Handmatig en Geplanned laden. In Automatisch gaat Dynamic ESS\nvoor: die kent het hele huis en de prijzen, en zou van slag raken als wij zijn\nsetpoint stilletjes afknijpen.",
     "x": 400,
-    "y": 1680,
+    "y": 1760,
     "wires": []
   },
   {
@@ -1314,7 +1318,7 @@
     "roundValues": "no",
     "rateLimit": 2,
     "x": 200,
-    "y": 1740,
+    "y": 1820,
     "wires": [
       [
         "fn_last"
@@ -1338,7 +1342,7 @@
     "roundValues": "no",
     "rateLimit": 2,
     "x": 200,
-    "y": 1790,
+    "y": 1870,
     "wires": [
       [
         "fn_last"
@@ -1362,7 +1366,7 @@
     "roundValues": "no",
     "rateLimit": 2,
     "x": 200,
-    "y": 1840,
+    "y": 1920,
     "wires": [
       [
         "fn_last"
@@ -1382,7 +1386,7 @@
     "finalize": "",
     "libs": [],
     "x": 520,
-    "y": 1790,
+    "y": 1870,
     "wires": [
       [
         "lk_out_last",
@@ -1401,7 +1405,7 @@
       "lk_in_laadvraag"
     ],
     "x": 800,
-    "y": 1740,
+    "y": 1820,
     "wires": []
   },
   {
@@ -1417,10 +1421,72 @@
     "complete": "payload",
     "targetType": "msg",
     "x": 800,
-    "y": 1840,
+    "y": 1920,
     "wires": [],
     "statusVal": "payload.maxA",
     "statusType": "auto"
+  },
+  {
+    "id": "lk_out_bevestiging",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "bevestiging",
+    "mode": "link",
+    "links": [
+      "lk_in_bevestiging"
+    ],
+    "x": 1080,
+    "y": 1000,
+    "wires": []
+  },
+  {
+    "id": "lk_in_bevestiging",
+    "type": "link in",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "bevestiging",
+    "links": [
+      "lk_out_bevestiging"
+    ],
+    "x": 420,
+    "y": 380,
+    "wires": [
+      [
+        "s2_ombc"
+      ]
+    ]
+  },
+  {
+    "id": "lk_out_modus_venster",
+    "type": "link out",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "modus",
+    "mode": "link",
+    "links": [
+      "lk_in_modus_venster"
+    ],
+    "x": 650,
+    "y": 1090,
+    "wires": []
+  },
+  {
+    "id": "lk_in_modus_venster",
+    "type": "link in",
+    "z": "peblar_vrm_tab",
+    "g": "grp_venster",
+    "name": "modus",
+    "links": [
+      "lk_out_modus_venster"
+    ],
+    "x": 330,
+    "y": 1440,
+    "wires": [
+      [
+        "fn_venster"
+      ]
+    ]
   },
   {
     "id": "cmt_virtueel",
@@ -1452,7 +1518,7 @@
     "name": "Wie mag er sturen, en wat begrenst dat",
     "info": "Drie stuurders komen hier binnen: de handbediening uit VRM, de S2-instructies van\nDynamic ESS, en het tijdsblok van gepland laden. Welke het wordt hangt af van de\nmodus die VRM meldt; die lezen we onderin dit blok uit.\n\nDYNAMIC ESS GAAT BOVEN ONS EIGEN ALGORITME. In Automatisch klemt de begrenzer\nniet en blijft de fail-safe uit: die bewaakt zichzelf, en onze vangnetten zouden\nzijn planning alleen maar in de weg zitten. De lastverdeling en de fail-safe\ngelden dus alleen bij handmatig en gepland laden.\n\nDe hartslag elke 5 minuten houdt de laadstroom in stand. Dynamic ESS herhaalt een\nongewijzigd setpoint namelijk niet, en zonder hartslag zou de fail-safe daar een\nstille sessie in zien.",
     "x": 250,
-    "y": 750,
+    "y": 790,
     "wires": []
   },
   {
@@ -1463,7 +1529,7 @@
     "name": "Alleen om te testen",
     "info": "Bootst de knop 'laad nu' in VRM na, door de vlaggen te schrijven die VRM daarvoor\ngebruikt. Handig om te zien wat Dynamic ESS dan vraagt en welke modus hij kiest.\n\nDit blok hoort niet bij het dagelijks gebruik; in VRM zelf zit dezelfde knop.",
     "x": 250,
-    "y": 1940,
+    "y": 2020,
     "wires": []
   }
 ]
