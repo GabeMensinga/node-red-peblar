@@ -1,3 +1,7 @@
 node_modules/
 *.log
 .DS_Store
+
+# Importklare versie met schrijven aan; hoort bij een installatie,
+# niet in de repo. Maak hem met: npm run flow:live
+examples/*.live.json

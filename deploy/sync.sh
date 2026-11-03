@@ -33,6 +33,14 @@ echo "Node-RED-nodes $VERSION -> $HOST:$SRC"
 echo "- tests draaien"
 ( cd "$HERE" && npm test >/dev/null ) || { echo "  tests falen, niets gekopieerd"; exit 1; }
 
+# De voorbeeldflow staat in git met dry-run AAN: wie hem voor het eerst importeert
+# hoort eerst te kunnen kijken wat er zou gebeuren. Maar hier gaat hij naar een echte
+# installatie, en daar is dry-run juist fout - dan lijkt na een import alles stuk.
+# Vandaar: voor het kopieren opnieuw bouwen met schrijven aan.
+echo "- voorbeeldflow bouwen met schrijven aan"
+( cd "$HERE" && PEBLAR_DRYRUN=0 python3 flow/build.py >/dev/null ) \
+  || { echo "  bouwen mislukt, niets gekopieerd"; exit 1; }
+
 echo "- kopieren"
 ( cd "$HERE" && tar czf - lib nodes examples bin package.json README.md ) \
   | ssh $SSH_OPTS "$HOST" "mkdir -p $SRC && tar xzf - -C $SRC && chown -R nodered:nodered $SRC"
