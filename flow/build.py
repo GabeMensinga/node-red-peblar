@@ -40,6 +40,8 @@ EENFASIG = os.environ.get("PEBLAR_EENFASIG", "1") != "0"
 # anders bij jou, kies de dienst dan in de node zelf (dat vult hetzelfde veld in).
 # Zoek ze op met `dbus -y` op de GX: de netmeter heet com.victronenergy.grid.<iets>,
 # en het nummer erachter is zijn /DeviceInstance.
+PEBLAR_MODEL = "Peblar Business"
+PEBLAR_FIRMWARE = "1.8.0"
 EVCS_SERVICE = f"com.victronenergy.evcharger/{EVCS_INSTANCE}"
 NETMETER_SERVICE = "com.victronenergy.grid/1"
 
@@ -207,7 +209,10 @@ nodes += [
     {"id": "cfg_rm", "type": "s2-rm-config", "name": "S2 RM Peblar EV-lader",
      "resourceId": RESOURCE_ID, "rmName": "Peblar EV-lader", "roles": "ENERGY_CONSUMER",
      "controlTypes": "OPERATION_MODE_BASED_CONTROL", "serialNumber": "",
-     "manufacturer": "Peblar", "model": "Peblar Home", "firmwareVersion": "1.0.0",
+     # Informatief: dit meldt de resourcemanager over zichzelf aan de energiemanager.
+     # Het echte model en de firmwareversie staan in /system - druk op "systeeminfo
+     # opvragen" in de groep Metingen en vul ze hier in als ze afwijken.
+     "manufacturer": "Peblar", "model": PEBLAR_MODEL, "firmwareVersion": PEBLAR_FIRMWARE,
      "instructionPollIntervalMs": 2000, "skipInstructionStatus": False,
      # Moet overeenkomen met s2_measurement_type van de virtuele lader: die stuurt een
      # symmetrische driefasemeting (een waarde), geen drie losse fasen.
