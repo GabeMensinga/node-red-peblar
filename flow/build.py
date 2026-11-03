@@ -382,9 +382,10 @@ nodes += [
      "failSafeS": 900, "failSafeMa": 0,
      "x": 650, "y": 890, "wires": [["fn_bevestiging"]]},
     # Tweede uitgang gaat terug naar s2-ombc: ModeConfirmation, zodat de CEM weet dat
-    # zijn instructie echt is uitgevoerd in plaats van te blijven wachten.
+    # zijn instructie echt is uitgevoerd in plaats van te blijven wachten. Dat zit in
+    # blok 1, dus via een link-node - een draad daarheen kruist de halve tab.
     function_node("fn_bevestiging", "Bevestiging op terugkoppeling", "bevestiging",
-                  900, 890, 2, [["dbg_bevestiging"], ["s2_ombc"]], G3),
+                  900, 890, 2, [["dbg_bevestiging"], ["lk_out_bevestiging"]], G3),
     debug_node("dbg_bevestiging", "Bevestiging", 1000, 970, G3, status="payload.reden"),
     # Leest de modus van onze eigen virtuele lader.
     {"id": "in_modus", "type": "victron-input-evcharger", "z": TAB, "g": G3,
@@ -392,8 +393,10 @@ nodes += [
      "service": EVCS_SERVICE, "path": "/Mode", "serviceObj": None, "pathObj": None,
      "initial": None, "onlyChanges": False, "roundValues": "no", "rateLimit": 0,
      "x": 200, "y": 1000, "wires": [["fn_modus"]]},
+    # Gepland laden moet weten in welke modus we staan; dat blok zit verderop, dus ook
+    # hier een link-node in plaats van een draad dwars door de tab.
     function_node("fn_modus", "Modus onthouden", "modus_onthouden", 450, 1000, 1,
-                  [["fn_venster"]], G3),
+                  [["lk_out_modus_venster"]], G3),
 
     {"id": "catch_fouten", "type": "catch", "z": TAB, "g": G3, "name": "fouten",
      "scope": ["peblar_read", "peblar_write"], "uncaught": False,
@@ -575,10 +578,10 @@ nodes += [
 GROEPEN = {
     G1: (40, 420),
     G2: (500, 220),
-    G3: (720, 380),
-    G5: (1140, 460),
-    G6: (1640, 240),
-    G4: (1920, 160),
+    G3: (760, 420),
+    G5: (1220, 460),
+    G6: (1720, 240),
+    G4: (2000, 180),
 }
 
 POSITIES = {
@@ -595,30 +598,47 @@ POSITIES = {
     "inj_systeem": (200, 690), "peblar_systeem": (460, 690), "dbg_systeem": (760, 690),
     # groep 3 - aansturing: links de drie stuurders, in het midden de begrenzer,
     # rechts de paal en de terugkoppeling.
-    "lk_in_ev_control": (150, 780), "fn_handbediening": (400, 780),
-    "lk_in_instr": (150, 850), "fn_modus_s2": (400, 850),
-    "lk_in_laadvraag": (150, 920), "inj_hartslag": (150, 1080),
-    "fn_begrenzer": (650, 810), "peblar_write": (880, 810),
-    "fn_bevestiging": (880, 890), "dbg_bevestiging": (1080, 890),
-    "lk_out_modus_antwoord": (650, 960),
-    "in_modus": (150, 1020), "fn_modus": (400, 1020),
-    "catch_fouten": (650, 1080), "dbg_fout": (880, 1080),
+    "lk_in_ev_control": (150, 850), "fn_handbediening": (400, 850),
+    "lk_in_instr": (150, 920), "fn_modus_s2": (400, 920),
+    "lk_in_laadvraag": (150, 990), "inj_hartslag": (150, 1150),
+    "fn_begrenzer": (650, 880), "peblar_write": (880, 880),
+    "fn_bevestiging": (880, 960), "dbg_bevestiging": (1080, 960),
+    "lk_out_modus_antwoord": (650, 1030),
+    "in_modus": (150, 1090), "fn_modus": (400, 1090),
+    "catch_fouten": (650, 1150), "dbg_fout": (880, 1150),
     # G4 = blok 6 - laad nu (test), onderaan de tab
-    "inj_laadnu_aan": (170, 1970), "inj_laadnu_uit": (170, 2030),
-    "fn_laadnu": (430, 2000), "exec_vrmflags": (700, 2000), "dbg_laadnu": (960, 2000),
+    "inj_laadnu_aan": (170, 2060), "inj_laadnu_uit": (170, 2120),
+    "fn_laadnu": (430, 2090), "exec_vrmflags": (700, 2090), "dbg_laadnu": (960, 2090),
     # G5 = blok 4 - gepland laden
-    "cmt_venster": (400, 1180),
-    "inj_herstel": (170, 1230), "file_lezen": (430, 1230), "json_herstel": (700, 1230),
-    "sw_venster": (170, 1300),
-    "inj_v0": (170, 1360), "inj_v1": (170, 1410), "inj_v2": (170, 1460),
-    "inj_venster_uit": (170, 1510), "inj_minuut": (170, 1560),
-    "fn_venster": (520, 1410), "lk_out_venster": (800, 1410), "dbg_venster": (800, 1490),
-    "json_venster": (800, 1360), "file_venster": (1000, 1360),
+    "cmt_venster": (400, 1260),
+    "inj_herstel": (170, 1310), "file_lezen": (430, 1310), "json_herstel": (700, 1310),
+    "sw_venster": (170, 1380),
+    "inj_v0": (170, 1440), "inj_v1": (170, 1490), "inj_v2": (170, 1540),
+    "inj_venster_uit": (170, 1590), "inj_minuut": (170, 1640),
+    "fn_venster": (520, 1490), "lk_out_venster": (800, 1490), "dbg_venster": (800, 1570),
+    "json_venster": (800, 1440), "file_venster": (1000, 1440),
     # G6 = blok 5 - lastverdeling
-    "cmt_last": (400, 1680),
-    "gm_l1": (200, 1740), "gm_l2": (200, 1790), "gm_l3": (200, 1840),
-    "fn_last": (520, 1790), "lk_out_last": (800, 1740), "dbg_last": (800, 1840),
+    "cmt_last": (400, 1760),
+    "gm_l1": (200, 1820), "gm_l2": (200, 1870), "gm_l3": (200, 1920),
+    "fn_last": (520, 1870), "lk_out_last": (800, 1820), "dbg_last": (800, 1920),
 }
+
+# De oversteekjes tussen de blokken. Een link-node doet hetzelfde als een draad, maar
+# tekent geen lijn dwars door de groepen die ertussen liggen.
+nodes += [
+    link_out("lk_out_bevestiging", "bevestiging", 1080, 1000, G3, ["lk_in_bevestiging"]),
+    link_in("lk_in_bevestiging", "bevestiging", 420, 380, G1, ["lk_out_bevestiging"],
+            [["s2_ombc"]]),
+    link_out("lk_out_modus_venster", "modus", 650, 1090, G3, ["lk_in_modus_venster"]),
+    link_in("lk_in_modus_venster", "modus", 330, 1440, G5, ["lk_out_modus_venster"],
+            [["fn_venster"]]),
+]
+
+for gid, nid in ((G1, "lk_in_bevestiging"), (G3, "lk_out_bevestiging"),
+                 (G3, "lk_out_modus_venster"), (G5, "lk_in_modus_venster")):
+    for n in nodes:
+        if n["id"] == gid:
+            n["nodes"].append(nid)
 
 # Een korte uitleg bovenin elk blok, zodat je niet in de code hoeft te duiken om te zien
 # wat er gebeurt en waarom. Gepland laden en Lastverdeling hebben er al een.
@@ -642,7 +662,7 @@ TOELICHTING = {
         "Force1Phase STILZWIJGEND en laadt hij op driemaal het ingeplande vermogen. Zet\n"
         "EENFASIG bovenin build.py dan op False."
     )),
-    G3: ("cmt_aansturing", "Wie mag er sturen, en wat begrenst dat", 250, 750, (
+    G3: ("cmt_aansturing", "Wie mag er sturen, en wat begrenst dat", 250, 790, (
         "Drie stuurders komen hier binnen: de handbediening uit VRM, de S2-instructies van\n"
         "Dynamic ESS, en het tijdsblok van gepland laden. Welke het wordt hangt af van de\n"
         "modus die VRM meldt; die lezen we onderin dit blok uit.\n\n"
@@ -654,7 +674,7 @@ TOELICHTING = {
         "ongewijzigd setpoint namelijk niet, en zonder hartslag zou de fail-safe daar een\n"
         "stille sessie in zien."
     )),
-    G4: ("cmt_laadnu", "Alleen om te testen", 250, 1940, (
+    G4: ("cmt_laadnu", "Alleen om te testen", 250, 2020, (
         "Bootst de knop 'laad nu' in VRM na, door de vlaggen te schrijven die VRM daarvoor\n"
         "gebruikt. Handig om te zien wat Dynamic ESS dan vraagt en welke modus hij kiest.\n\n"
         "Dit blok hoort niet bij het dagelijks gebruik; in VRM zelf zit dezelfde knop."
