@@ -16,7 +16,9 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "deploy": "deploy/sync.sh"
+    "deploy": "deploy/sync.sh",
+    "flow": "python3 flow/build.py",
+    "flow:live": "PEBLAR_DRYRUN=0 python3 flow/build.py && cp examples/peblar-vrm-dess.json examples/peblar-vrm-dess.live.json && python3 flow/build.py"
   },
   "node-red": {
     "version": ">=3.0.0",
