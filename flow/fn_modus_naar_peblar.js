@@ -18,11 +18,21 @@ const MAX_A = 16
 // het label: een OMBCInstruction draagt een operation_mode_id en een factor, en het
 // label hoeft er niet bij te zitten. Voor een vaste modus als Standby stuurt de CEM
 // factor 1.0 - lezen we dan alleen de factor, dan wordt 'uit' juist voluit laden.
+// De vijf bedrijfsmodi, met per modus hoeveel fasen erbij horen en welk bereik.
+// Wat hier staat MOET gelijk zijn aan de systeembeschrijving in de s2-ombc-config;
+// build.py vult beide uit dezelfde bron, dus pas ze daar aan en niet hier.
 const MODE_STANDBY = '__MODE_STANDBY__'
 const MODE_LADEN = '__MODE_LADEN__'
-// Vaste modus op de bovengrens. Dynamic ESS kiest deze als hij meer vraagt dan onze
-// bereikmodus aankan; zie de toelichting bij de systeembeschrijving in build.py.
 const MODE_LADEN_MAX = '__MODE_LADEN_MAX__'
+const MODE_LADEN_1F = '__MODE_LADEN_1F__'
+const MODE_LADEN_1F_MAX = '__MODE_LADEN_1F_MAX__'
+
+// fasen: hoeveel er gebruikt worden. vast: de factor zegt niets, het vermogen ligt vast.
+const MODI = {}
+MODI[MODE_LADEN] = { fasen: 3, vast: false }
+MODI[MODE_LADEN_MAX] = { fasen: 3, vast: true }
+MODI[MODE_LADEN_1F] = { fasen: 1, vast: false }
+MODI[MODE_LADEN_1F_MAX] = { fasen: 1, vast: true }
 
 
 // De s2-ombc-node stuurt twee soorten berichten op deze uitgang:
@@ -89,9 +99,12 @@ const vermogenPerFaseW = p.power_per_phase_w !== undefined ? p.power_per_phase_w
 
 let ampere
 
+const modus = MODI[modusId]
+let fasen = modus ? modus.fasen : 3
+
 if (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label))) {
   ampere = 0
-} else if (modusId === MODE_LADEN_MAX) {
+} else if (modus && modus.vast) {
   // Vaste modus: de factor zegt hier niets, het vermogen ligt vast op de bovengrens.
   ampere = MAX_A
 } else if (typeof vermogenPerFaseW === 'number') {
@@ -108,8 +121,7 @@ if (modusId === MODE_STANDBY || (modusId === '' && /standby|off|uit/i.test(label
   return [null, null]
 }
 
-if (modusId !== '' && modusId !== MODE_STANDBY && modusId !== MODE_LADEN &&
-    modusId !== MODE_LADEN_MAX) {
+if (modusId !== '' && modusId !== MODE_STANDBY && !modus) {
   node.warn('onbekende modus-id ' + modusId + ' - behandeld als ' + Math.round(ampere * 10) / 10 +
     ' A. Klopt de systeembeschrijving in de s2-ombc-config nog met deze flow?')
 }
@@ -118,7 +130,7 @@ const afgerond = Math.round(ampere * 10) / 10
 node.status({
   fill: afgerond > 0 ? 'green' : 'grey',
   shape: 'dot',
-  text: (label || 'instructie') + ' -> ' + afgerond + ' A'
+  text: (label || 'instructie') + ' -> ' + afgerond + ' A op ' + fasen + ' fase(n)'
 })
 
 // Het verslag van de schrijf-node gaat terug naar de S2-kant als bevestiging:
@@ -127,4 +139,11 @@ node.status({
 // ModeConfirmation terugsturen met dezelfde modus-id en dezelfde cemId.
 flow.set('s2Openstaand', { cemId: msg.cemId, id: modusId, label })
 
-return [{ topic: 'dess', payload: afgerond > 0 ? { currentA: afgerond } : { pause: true } }, null]
+// Het aantal fasen gaat mee met de stroom. De schrijf-node zet ze in een PATCH,
+// zodat de paal nooit even op de oude fasen met de nieuwe stroom staat.
+const opdracht = afgerond > 0 ? { currentA: afgerond } : { pause: true }
+// Bij pauzeren laten we de fasen met rust: een relais omzetten terwijl er toch niet
+// geladen wordt levert alleen slijtage op.
+if (afgerond > 0) opdracht.force1Phase = fasen === 1
+
+return [{ topic: 'dess', payload: opdracht }, null]

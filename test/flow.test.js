@@ -120,12 +120,32 @@ test('Dynamic ESS kan voor elk setpoint een passende modus kiezen', () => {
   const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
 
   assert.strictEqual(kiesModus(modi, 0), 'Standby/off', 'nul moet stilstand opleveren')
-  assert.strictEqual(kiesModus(modi, 8000), 'Laden', 'binnen ons bereik hoort de regelbare modus te winnen')
+  assert.strictEqual(kiesModus(modi, 2000), 'Laden op 1 fase', 'te weinig voor drie fasen, genoeg voor een')
+  assert.strictEqual(kiesModus(modi, 3900), 'Laden op 1 fase, maximaal', 'het gat tussen 3680 en 4140 W moet gedicht zijn')
+  assert.strictEqual(kiesModus(modi, 8000), 'Laden', 'binnen ons driefasige bereik hoort de regelbare modus te winnen')
   assert.strictEqual(kiesModus(modi, 11040), 'Laden', 'op de bovengrens past de regelbare modus nog precies')
   // 3 x 32 A x 230 V: wat "laad nu" in Dynamic ESS als setpoint gebruikt. Zonder de
   // vaste modus viel onze laadmodus hier af en bleef Standby over.
   assert.strictEqual(kiesModus(modi, 22080), 'Laden maximaal', '"laad nu" moet laden, niet stilstaan')
   assert.strictEqual(kiesModus(modi, 12000), 'Laden maximaal', 'net boven ons bereik hoort op vol vermogen uit te komen')
+})
+
+test('geen enkel setpoint boven de ondergrens valt stil', () => {
+  const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
+  // Vanaf 1380 W (6 A op een fase) kunnen we iets. Daaronder is stilstand juist goed:
+  // een auto laadt niet onder 6 A, dus langzamer bestaat niet.
+  const stil = []
+  for (let w = 1380; w <= 23000; w += 20) {
+    if (kiesModus(modi, w) === 'Standby/off') stil.push(w)
+  }
+  assert.deepStrictEqual(stil, [], 'bij deze vermogens kiest Dynamic ESS stilstand terwijl laden kan')
+})
+
+test('onder de ondergrens kiest hij juist wel stilstand', () => {
+  const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
+  for (const w of [0, 100, 500, 689]) {
+    assert.strictEqual(kiesModus(modi, w), 'Standby/off', w + ' W is te weinig om te laden')
+  }
 })
 
 test('elke modus is vanaf elke andere bereikbaar', () => {

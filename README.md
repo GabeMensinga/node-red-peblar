@@ -128,6 +128,33 @@ Allemaal instelbaar, met deze standaarden:
 - **Snelheidsbegrenzing**: de client houdt zich aan 5 verzoeken/s (piek 10) en probeert
   een 429 één keer opnieuw.
 
+## Eenfasig en driefasig
+
+Driefasig kan niet onder 4140 W: 6 A is de ondergrens van de laadstandaard en die geldt
+per fase. Hoeft er nog maar een paar kWh bij, dan is dat te grof — een energiemanager
+die 1,5 kW wil wegzetten kan er niets mee. Op één fase begint het bij 1380 W.
+
+De flow meldt daarom vijf bedrijfsmodi aan de energiemanager, en schakelt zelf mee:
+
+| Modus | Vermogen | Fasen |
+| --- | --- | --- |
+| Standby/off | 0 W | — |
+| Laden op 1 fase | 1380–3680 W | 1 |
+| Laden op 1 fase, maximaal | 3680 W | 1 |
+| Laden | 4140–11040 W | 3 |
+| Laden maximaal | 11040 W | 3 |
+
+De twee vaste modi zijn er omdat Dynamic ESS een setpoint niet op het gemelde bereik
+klemt: een bereikmodus doet alleen mee als het setpoint er precies binnen valt. Zonder
+"Laden op 1 fase, maximaal" valt alles tussen 3680 en 4140 W in geen enkel bereik en
+wint Standby, en zonder "Laden maximaal" geldt dat voor alles boven 11040 W — waaronder
+de 22080 W waarmee "laad nu" rekent. `test/flow.test.js` loopt het hele bereik af en
+controleert dat er nergens meer een gat zit.
+
+Het aantal fasen en de laadstroom gaan altijd in **één** PATCH naar de paal. Na elkaar
+schrijven zou betekenen dat je tussendoor op de oude fasen met de nieuwe stroom staat:
+van eenfasig 16 A naar driefasig 6 A gaat dan even over driefasig 16 A, oftewel 11 kW.
+
 ## Wie stuurt er
 
 De voorbeeldflow laat de `/Mode` van de lader bepalen wie aan zet is, en de drie

@@ -60,7 +60,10 @@ if (topic === 'lastverdeling' || topic === 'hartslag') {
       JSON.stringify(p).slice(0, 120))
     return null
   }
+  // Het aantal fasen hoort bij de vraag en gaat mee naar de schrijf-node. Zegt een
+  // stuurder er niets over, dan laten we de fasen met rust in plaats van te gokken.
   vraag = { topic, gevraagdA, pauze }
+  if (p.force1Phase !== undefined) vraag.force1Phase = Boolean(p.force1Phase)
   flow.set('laadvraag', vraag)
 }
 
@@ -93,7 +96,7 @@ node.status({
     (stuurtDess ? ' · Automatisch, niet geklemd' : (maxA === null ? ' · nog geen netmeting' : ''))
 })
 
-return {
-  topic: vraag.topic,
-  payload: stroomA > 0 ? { currentA: stroomA } : { pause: true }
-}
+const opdracht = stroomA > 0 ? { currentA: stroomA } : { pause: true }
+if (stroomA > 0 && vraag.force1Phase !== undefined) opdracht.force1Phase = vraag.force1Phase
+
+return { topic: vraag.topic, payload: opdracht }
