@@ -37,17 +37,18 @@
     "type": "tab",
     "label": "Peblar via VRM",
     "disabled": false,
-    "info": "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\nDrie blokken:\n1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n4. Gepland laden - binnen een gekozen tijdsblok laden.\n5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n\nWIE STUURT ER, EN IN WELKE VOLGORDE:\n- Automatisch (Mode 1): Dynamic ESS, via S2. Die gaat boven alles. Wij klemmen\n  niet en onze fail-safe staat uit; hij bewaakt zichzelf.\n- Handmatig (Mode 0): jij, via de knoppen in VRM.\n- Geplanned laden (Mode 2): het tijdsblok hieronder.\nBij die laatste twee gelden wel de lastverdeling en de fail-safe.\n\nVOORDAT JE DIT AANZET:\n- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n  Zet dat pas uit als de debug-uitvoer klopt en niets anders meer naar dezelfde\n  paal schrijft - nooit twee schrijvers tegelijk. Bouw je dit bestand opnieuw\n  voor een installatie die al draait, gebruik dan PEBLAR_DRYRUN=0.\n\nAANPASSEN VOOR JOUW INSTALLATIE:\n- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n  systemen hetzelfde id gebruiken; genereer een eigen UUID.\n- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n- de D-Bus-diensten bovenin build.py: de virtuele lader en de netmeter.\n- bij Lastverdeling: de waarde van je hoofdzekering bovenin de node\n  'Ruimte op de zekering'.\n"
+    "info": "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\nZes blokken, van boven naar beneden:\n1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n4. Gepland laden - binnen een gekozen tijdsblok laden.\n5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n6. Laad nu (test) - de knop in VRM nabootsen, om te zien wat er dan gebeurt.\n\nWIE STUURT ER, EN IN WELKE VOLGORDE:\n- Automatisch (Mode 1): Dynamic ESS, via S2. Die gaat boven alles. Wij klemmen\n  niet en onze fail-safe staat uit; hij bewaakt zichzelf.\n- Handmatig (Mode 0): jij, via de knoppen in VRM.\n- Geplanned laden (Mode 2): het tijdsblok hieronder.\nBij die laatste twee gelden wel de lastverdeling en de fail-safe.\n\nVOORDAT JE DIT AANZET:\n- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n  Zet dat pas uit als de debug-uitvoer klopt en niets anders meer naar dezelfde\n  paal schrijft - nooit twee schrijvers tegelijk. Bouw je dit bestand opnieuw\n  voor een installatie die al draait, gebruik dan PEBLAR_DRYRUN=0.\n\nAANPASSEN VOOR JOUW INSTALLATIE:\n- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n  systemen hetzelfde id gebruiken; genereer een eigen UUID.\n- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n- de D-Bus-diensten bovenin build.py: de virtuele lader en de netmeter.\n- bij Lastverdeling: de waarde van je hoofdzekering bovenin de node\n  'Ruimte op de zekering'.\n"
   },
   {
     "id": "grp_virtueel",
     "type": "group",
     "z": "peblar_vrm_tab",
-    "name": "Virtuele lader (S2 resource manager)",
+    "name": "1. Virtuele lader (S2 resource manager)",
     "style": {
       "label": true
     },
     "nodes": [
+      "cmt_virtueel",
       "lk_in_metingen",
       "virtual_evcs",
       "dbg_ev_control",
@@ -275,11 +276,12 @@
     "id": "grp_metingen",
     "type": "group",
     "z": "peblar_vrm_tab",
-    "name": "Metingen van de echte lader",
+    "name": "2. Metingen van de echte lader",
     "style": {
       "label": true
     },
     "nodes": [
+      "cmt_metingen",
       "peblar_read",
       "fn_naar_virtueel",
       "lk_out_metingen",
@@ -445,11 +447,12 @@
     "id": "grp_aansturing",
     "type": "group",
     "z": "peblar_vrm_tab",
-    "name": "Aansturing van de echte lader",
+    "name": "3. Aansturing van de echte lader",
     "style": {
       "label": true
     },
     "nodes": [
+      "cmt_aansturing",
       "lk_in_ev_control",
       "lk_in_instr",
       "lk_in_laadvraag",
@@ -793,7 +796,7 @@
     "payload": "{\"instance\": 100, \"aan\": true}",
     "payloadType": "json",
     "x": 170,
-    "y": 1190,
+    "y": 1970,
     "wires": [
       [
         "fn_laadnu"
@@ -818,7 +821,7 @@
     "payload": "{\"instance\": 100, \"aan\": false}",
     "payloadType": "json",
     "x": 170,
-    "y": 1250,
+    "y": 2030,
     "wires": [
       [
         "fn_laadnu"
@@ -838,7 +841,7 @@
     "finalize": "",
     "libs": [],
     "x": 430,
-    "y": 1220,
+    "y": 2000,
     "wires": [
       [
         "exec_vrmflags"
@@ -859,7 +862,7 @@
     "winHide": false,
     "oldrc": false,
     "x": 700,
-    "y": 1220,
+    "y": 2000,
     "wires": [
       [
         "dbg_laadnu"
@@ -881,7 +884,7 @@
     "complete": "payload",
     "targetType": "msg",
     "x": 960,
-    "y": 1220,
+    "y": 2000,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"
@@ -890,11 +893,12 @@
     "id": "grp_laadnu",
     "type": "group",
     "z": "peblar_vrm_tab",
-    "name": "Laad nu (test)",
+    "name": "6. Laad nu (test)",
     "style": {
       "label": true
     },
     "nodes": [
+      "cmt_laadnu",
       "inj_laadnu_aan",
       "inj_laadnu_uit",
       "fn_laadnu",
@@ -902,7 +906,7 @@
       "dbg_laadnu"
     ],
     "x": 54,
-    "y": 1140,
+    "y": 1920,
     "w": 1200,
     "h": 160
   },
@@ -910,7 +914,7 @@
     "id": "grp_venster",
     "type": "group",
     "z": "peblar_vrm_tab",
-    "name": "Gepland laden",
+    "name": "4. Gepland laden",
     "style": {
       "label": true
     },
@@ -932,7 +936,7 @@
       "json_herstel"
     ],
     "x": 54,
-    "y": 1340,
+    "y": 1140,
     "w": 1200,
     "h": 460
   },
@@ -944,7 +948,7 @@
     "name": "Kies een tijdsblok om binnen te laden",
     "info": "De schakelaar hieronder verschijnt in VRM en op de Remote Console, zodat je het\ntijdsblok ook zonder Node-RED kunt kiezen.\n\nEen blok kiezen zet gepland laden aan; 'niet gepland laden' zet het weer uit.\nBinnen het blok laadt hij op de ingestelde stroom (standaard 16 A), erbuiten\npauzeert hij. De beslissing valt elke minuut opnieuw.\n\nStaat de lader in VRM op Auto, dan doet dit blok niets: dan bepaalt de\nenergiemanager zelf wanneer er geladen wordt.",
     "x": 400,
-    "y": 1380,
+    "y": 1180,
     "wires": []
   },
   {
@@ -965,7 +969,7 @@
     "switch_1_show_ui_input": 1,
     "switch_1_passthrough_mode": "auto_only",
     "x": 170,
-    "y": 1500,
+    "y": 1300,
     "wires": [
       [],
       [
@@ -991,7 +995,7 @@
     "payload": "0",
     "payloadType": "num",
     "x": 170,
-    "y": 1560,
+    "y": 1360,
     "wires": [
       [
         "fn_venster"
@@ -1016,7 +1020,7 @@
     "payload": "1",
     "payloadType": "num",
     "x": 170,
-    "y": 1610,
+    "y": 1410,
     "wires": [
       [
         "fn_venster"
@@ -1041,7 +1045,7 @@
     "payload": "2",
     "payloadType": "num",
     "x": 170,
-    "y": 1660,
+    "y": 1460,
     "wires": [
       [
         "fn_venster"
@@ -1070,7 +1074,7 @@
     "payload": "{\"actief\":false}",
     "payloadType": "json",
     "x": 170,
-    "y": 1710,
+    "y": 1510,
     "wires": [
       [
         "fn_venster"
@@ -1100,7 +1104,7 @@
     "payload": "",
     "payloadType": "date",
     "x": 170,
-    "y": 1760,
+    "y": 1560,
     "wires": [
       [
         "fn_venster"
@@ -1120,7 +1124,7 @@
     "finalize": "",
     "libs": [],
     "x": 520,
-    "y": 1610,
+    "y": 1410,
     "wires": [
       [
         "lk_out_venster",
@@ -1142,7 +1146,7 @@
       "lk_in_laadvraag"
     ],
     "x": 800,
-    "y": 1610,
+    "y": 1410,
     "wires": []
   },
   {
@@ -1158,7 +1162,7 @@
     "complete": "payload",
     "targetType": "msg",
     "x": 800,
-    "y": 1690,
+    "y": 1490,
     "wires": [],
     "statusVal": "payload",
     "statusType": "auto"
@@ -1172,7 +1176,7 @@
     "action": "str",
     "property": "payload",
     "x": 800,
-    "y": 1560,
+    "y": 1360,
     "wires": [
       [
         "file_venster"
@@ -1192,7 +1196,7 @@
     "overwriteFile": "true",
     "encoding": "none",
     "x": 1000,
-    "y": 1560,
+    "y": 1360,
     "wires": [
       []
     ]
@@ -1216,7 +1220,7 @@
     "payload": "",
     "payloadType": "date",
     "x": 170,
-    "y": 1430,
+    "y": 1230,
     "wires": [
       [
         "file_lezen"
@@ -1237,7 +1241,7 @@
     "encoding": "none",
     "allProps": false,
     "x": 430,
-    "y": 1430,
+    "y": 1230,
     "wires": [
       [
         "json_herstel"
@@ -1253,7 +1257,7 @@
     "action": "obj",
     "property": "payload",
     "x": 700,
-    "y": 1430,
+    "y": 1230,
     "wires": [
       [
         "fn_venster"
@@ -1264,7 +1268,7 @@
     "id": "grp_last",
     "type": "group",
     "z": "peblar_vrm_tab",
-    "name": "Lastverdeling (hoofdzekering bewaken)",
+    "name": "5. Lastverdeling (hoofdzekering bewaken)",
     "style": {
       "label": true
     },
@@ -1278,7 +1282,7 @@
       "dbg_last"
     ],
     "x": 54,
-    "y": 1840,
+    "y": 1640,
     "w": 1200,
     "h": 240
   },
@@ -1290,7 +1294,7 @@
     "name": "Controleer of dit je netmeter is",
     "info": "De drie nodes hieronder lezen de stroom per fase van je netmeter. Er staat al\neen dienst ingevuld; klopt die niet voor jouw installatie, kies hem dan in de\nnode zelf.\n\nZolang er geen meting binnenkomt klemt de begrenzer niets af en werkt de flow\nprecies zoals daarvoor. Zet in fn_lastverdeling de waarde van je hoofdzekering;\nhij staat op 25 A per fase met 2 A marge.\n\nDit geldt voor Handmatig en Geplanned laden. In Automatisch gaat Dynamic ESS\nvoor: die kent het hele huis en de prijzen, en zou van slag raken als wij zijn\nsetpoint stilletjes afknijpen.",
     "x": 400,
-    "y": 1880,
+    "y": 1680,
     "wires": []
   },
   {
@@ -1310,7 +1314,7 @@
     "roundValues": "no",
     "rateLimit": 2,
     "x": 200,
-    "y": 1940,
+    "y": 1740,
     "wires": [
       [
         "fn_last"
@@ -1334,7 +1338,7 @@
     "roundValues": "no",
     "rateLimit": 2,
     "x": 200,
-    "y": 1990,
+    "y": 1790,
     "wires": [
       [
         "fn_last"
@@ -1358,7 +1362,7 @@
     "roundValues": "no",
     "rateLimit": 2,
     "x": 200,
-    "y": 2040,
+    "y": 1840,
     "wires": [
       [
         "fn_last"
@@ -1378,7 +1382,7 @@
     "finalize": "",
     "libs": [],
     "x": 520,
-    "y": 1990,
+    "y": 1790,
     "wires": [
       [
         "lk_out_last",
@@ -1397,7 +1401,7 @@
       "lk_in_laadvraag"
     ],
     "x": 800,
-    "y": 1940,
+    "y": 1740,
     "wires": []
   },
   {
@@ -1413,9 +1417,53 @@
     "complete": "payload",
     "targetType": "msg",
     "x": 800,
-    "y": 2040,
+    "y": 1840,
     "wires": [],
     "statusVal": "payload.maxA",
     "statusType": "auto"
+  },
+  {
+    "id": "cmt_virtueel",
+    "type": "comment",
+    "z": "peblar_vrm_tab",
+    "g": "grp_virtueel",
+    "name": "Wat VRM en Dynamic ESS van ons zien",
+    "info": "De virtuele lader is wat er in VRM verschijnt; de resourcemanager ernaast biedt\nDynamic ESS de bedrijfsmodi aan waaruit hij mag kiezen.\n\nWaarom er van elke laadstand twee zijn, een bereik en een vaste: Dynamic ESS\nklemt zijn setpoint NIET op wat wij melden. Een bereikmodus komt alleen in\naanmerking als het setpoint er precies binnen valt. Vraagt hij meer dan wij\nkunnen - 'laad nu' rekent met 3 x 32 A - dan valt die modus af, wint Standby op\nhet kleinste verschil, en omdat we daar al in staan stuurt hij zelfs geen\ninstructie. Er gebeurt dan niets, zonder melding. De vaste modi vangen dat op.",
+    "x": 250,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "cmt_metingen",
+    "type": "comment",
+    "z": "peblar_vrm_tab",
+    "g": "grp_metingen",
+    "name": "De echte paal uitlezen, elke 10 seconden",
+    "info": "De tweede uitgang meldt de ACTIEVE bedrijfsmodus terug aan de energiemanager.\nZonder dat weet Dynamic ESS niet in welke modus we staan en stuurt hij geen\ninstructies - dan lijkt alles te werken terwijl er niets gebeurt.\n\nDe knop 'systeeminfo opvragen' beantwoordt in een klik of deze paal tijdens het\nladen van drie fasen naar een kan schakelen. Kan hij dat niet, dan negeert de API\nForce1Phase STILZWIJGEND en laadt hij op driemaal het ingeplande vermogen. Zet\nEENFASIG bovenin build.py dan op False.",
+    "x": 250,
+    "y": 520,
+    "wires": []
+  },
+  {
+    "id": "cmt_aansturing",
+    "type": "comment",
+    "z": "peblar_vrm_tab",
+    "g": "grp_aansturing",
+    "name": "Wie mag er sturen, en wat begrenst dat",
+    "info": "Drie stuurders komen hier binnen: de handbediening uit VRM, de S2-instructies van\nDynamic ESS, en het tijdsblok van gepland laden. Welke het wordt hangt af van de\nmodus die VRM meldt; die lezen we onderin dit blok uit.\n\nDYNAMIC ESS GAAT BOVEN ONS EIGEN ALGORITME. In Automatisch klemt de begrenzer\nniet en blijft de fail-safe uit: die bewaakt zichzelf, en onze vangnetten zouden\nzijn planning alleen maar in de weg zitten. De lastverdeling en de fail-safe\ngelden dus alleen bij handmatig en gepland laden.\n\nDe hartslag elke 5 minuten houdt de laadstroom in stand. Dynamic ESS herhaalt een\nongewijzigd setpoint namelijk niet, en zonder hartslag zou de fail-safe daar een\nstille sessie in zien.",
+    "x": 250,
+    "y": 750,
+    "wires": []
+  },
+  {
+    "id": "cmt_laadnu",
+    "type": "comment",
+    "z": "peblar_vrm_tab",
+    "g": "grp_laadnu",
+    "name": "Alleen om te testen",
+    "info": "Bootst de knop 'laad nu' in VRM na, door de vlaggen te schrijven die VRM daarvoor\ngebruikt. Handig om te zien wat Dynamic ESS dan vraagt en welke modus hij kiest.\n\nDit blok hoort niet bij het dagelijks gebruik; in VRM zelf zit dezelfde knop.",
+    "x": 250,
+    "y": 1940,
+    "wires": []
   }
 ]

@@ -226,12 +226,13 @@ nodes.append({
     "id": TAB, "type": "tab", "label": "Peblar via VRM", "disabled": False,
     "info": (
         "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\n"
-        "Drie blokken:\n"
+        "Zes blokken, van boven naar beneden:\n"
         "1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n"
         "2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n"
         "3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n"
         "4. Gepland laden - binnen een gekozen tijdsblok laden.\n"
-        "5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n\n"
+        "5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n"
+        "6. Laad nu (test) - de knop in VRM nabootsen, om te zien wat er dan gebeurt.\n\n"
         "WIE STUURT ER, EN IN WELKE VOLGORDE:\n"
         "- Automatisch (Mode 1): Dynamic ESS, via S2. Die gaat boven alles. Wij klemmen\n"
         "  niet en onze fail-safe staat uit; hij bewaakt zichzelf.\n"
@@ -261,7 +262,7 @@ nodes.append({
 # --- groep 1: virtuele lader ----------------------------------------------------------
 G1 = "grp_virtueel"
 nodes.append({
-    "id": G1, "type": "group", "z": TAB, "name": "Virtuele lader (S2 resource manager)",
+    "id": G1, "type": "group", "z": TAB, "name": "1. Virtuele lader (S2 resource manager)",
     "style": {"label": True}, "nodes": [
         "lk_in_metingen", "virtual_evcs", "dbg_ev_control", "dbg_s2_comm",
         "lk_out_ev_control", "s2_rm", "s2_ombc", "dbg_s2_instr", "lk_out_instr",
@@ -304,7 +305,7 @@ nodes += [
 # --- groep 2: metingen ----------------------------------------------------------------
 G2 = "grp_metingen"
 nodes.append({
-    "id": G2, "type": "group", "z": TAB, "name": "Metingen van de echte lader",
+    "id": G2, "type": "group", "z": TAB, "name": "2. Metingen van de echte lader",
     "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen",
                                         "lk_out_modus", "dbg_peblar", "inj_systeem",
                                         "peblar_systeem", "dbg_systeem"],
@@ -340,7 +341,7 @@ nodes += [
 G3 = "grp_aansturing"
 G4 = "grp_laadnu"   # de laad-nu-nodes staan hieronder, maar horen bij hun eigen groep
 nodes.append({
-    "id": G3, "type": "group", "z": TAB, "name": "Aansturing van de echte lader",
+    "id": G3, "type": "group", "z": TAB, "name": "3. Aansturing van de echte lader",
     "style": {"label": True}, "nodes": [
         "lk_in_ev_control", "lk_in_instr", "lk_in_laadvraag", "inj_hartslag", "fn_handbediening",
         "fn_modus_s2", "fn_begrenzer", "peblar_write", "fn_bevestiging",
@@ -427,7 +428,7 @@ nodes += [
 
 # --- groep 4: laad nu -----------------------------------------------------------------
 nodes.append({
-    "id": G4, "type": "group", "z": TAB, "name": "Laad nu (test)",
+    "id": G4, "type": "group", "z": TAB, "name": "6. Laad nu (test)",
     "style": {"label": True},
     "nodes": ["inj_laadnu_aan", "inj_laadnu_uit", "fn_laadnu", "exec_vrmflags", "dbg_laadnu"],
     "x": 54, "y": 1139, "w": 1200, "h": 162,
@@ -440,7 +441,7 @@ G5 = "grp_venster"
 VENSTERS = ["23:00-07:00", "00:00-06:00", "22:00-06:00"]
 
 nodes.append({
-    "id": G5, "type": "group", "z": TAB, "name": "Gepland laden",
+    "id": G5, "type": "group", "z": TAB, "name": "4. Gepland laden",
     "style": {"label": True}, "nodes": [
         "cmt_venster", "sw_venster", "inj_v0", "inj_v1", "inj_v2",
         "inj_venster_uit", "inj_minuut", "fn_venster", "dbg_venster", "lk_out_venster",
@@ -522,7 +523,7 @@ nodes += [
 G6 = "grp_last"
 
 nodes.append({
-    "id": G6, "type": "group", "z": TAB, "name": "Lastverdeling (hoofdzekering bewaken)",
+    "id": G6, "type": "group", "z": TAB, "name": "5. Lastverdeling (hoofdzekering bewaken)",
     "style": {"label": True}, "nodes": [
         "cmt_last", "gm_l1", "gm_l2", "gm_l3", "fn_last", "lk_out_last", "dbg_last",
     ],
@@ -569,13 +570,15 @@ nodes += [
 # Groepen liggen in vaste banen onder elkaar; binnen een groep staan de bronnen links,
 # de bewerkingen in het midden en de apparaten en debugs rechts.
 
+# Per groep: (y, hoogte). De volgorde hieronder is de volgorde op het scherm; G4 staat
+# onderaan omdat het een testblok is en niet tussen het echte werk hoort.
 GROEPEN = {
     G1: (40, 420),
     G2: (500, 220),
     G3: (720, 380),
-    G4: (1140, 160),
-    G5: (1340, 460),
-    G6: (1840, 240),
+    G5: (1140, 460),
+    G6: (1640, 240),
+    G4: (1920, 160),
 }
 
 POSITIES = {
@@ -600,22 +603,71 @@ POSITIES = {
     "lk_out_modus_antwoord": (650, 960),
     "in_modus": (150, 1020), "fn_modus": (400, 1020),
     "catch_fouten": (650, 1080), "dbg_fout": (880, 1080),
-    # groep 4 - laad nu
-    "inj_laadnu_aan": (170, 1190), "inj_laadnu_uit": (170, 1250),
-    "fn_laadnu": (430, 1220), "exec_vrmflags": (700, 1220), "dbg_laadnu": (960, 1220),
-    # groep 5 - gepland laden
-    "cmt_venster": (400, 1380),
-    "inj_herstel": (170, 1430), "file_lezen": (430, 1430), "json_herstel": (700, 1430),
-    "sw_venster": (170, 1500),
-    "inj_v0": (170, 1560), "inj_v1": (170, 1610), "inj_v2": (170, 1660),
-    "inj_venster_uit": (170, 1710), "inj_minuut": (170, 1760),
-    "fn_venster": (520, 1610), "lk_out_venster": (800, 1610), "dbg_venster": (800, 1690),
-    "json_venster": (800, 1560), "file_venster": (1000, 1560),
-    # groep 6 - lastverdeling
-    "cmt_last": (400, 1880),
-    "gm_l1": (200, 1940), "gm_l2": (200, 1990), "gm_l3": (200, 2040),
-    "fn_last": (520, 1990), "lk_out_last": (800, 1940), "dbg_last": (800, 2040),
+    # G4 = blok 6 - laad nu (test), onderaan de tab
+    "inj_laadnu_aan": (170, 1970), "inj_laadnu_uit": (170, 2030),
+    "fn_laadnu": (430, 2000), "exec_vrmflags": (700, 2000), "dbg_laadnu": (960, 2000),
+    # G5 = blok 4 - gepland laden
+    "cmt_venster": (400, 1180),
+    "inj_herstel": (170, 1230), "file_lezen": (430, 1230), "json_herstel": (700, 1230),
+    "sw_venster": (170, 1300),
+    "inj_v0": (170, 1360), "inj_v1": (170, 1410), "inj_v2": (170, 1460),
+    "inj_venster_uit": (170, 1510), "inj_minuut": (170, 1560),
+    "fn_venster": (520, 1410), "lk_out_venster": (800, 1410), "dbg_venster": (800, 1490),
+    "json_venster": (800, 1360), "file_venster": (1000, 1360),
+    # G6 = blok 5 - lastverdeling
+    "cmt_last": (400, 1680),
+    "gm_l1": (200, 1740), "gm_l2": (200, 1790), "gm_l3": (200, 1840),
+    "fn_last": (520, 1790), "lk_out_last": (800, 1740), "dbg_last": (800, 1840),
 }
+
+# Een korte uitleg bovenin elk blok, zodat je niet in de code hoeft te duiken om te zien
+# wat er gebeurt en waarom. Gepland laden en Lastverdeling hebben er al een.
+TOELICHTING = {
+    G1: ("cmt_virtueel", "Wat VRM en Dynamic ESS van ons zien", 250, 60, (
+        "De virtuele lader is wat er in VRM verschijnt; de resourcemanager ernaast biedt\n"
+        "Dynamic ESS de bedrijfsmodi aan waaruit hij mag kiezen.\n\n"
+        "Waarom er van elke laadstand twee zijn, een bereik en een vaste: Dynamic ESS\n"
+        "klemt zijn setpoint NIET op wat wij melden. Een bereikmodus komt alleen in\n"
+        "aanmerking als het setpoint er precies binnen valt. Vraagt hij meer dan wij\n"
+        "kunnen - 'laad nu' rekent met 3 x 32 A - dan valt die modus af, wint Standby op\n"
+        "het kleinste verschil, en omdat we daar al in staan stuurt hij zelfs geen\n"
+        "instructie. Er gebeurt dan niets, zonder melding. De vaste modi vangen dat op."
+    )),
+    G2: ("cmt_metingen", "De echte paal uitlezen, elke 10 seconden", 250, 520, (
+        "De tweede uitgang meldt de ACTIEVE bedrijfsmodus terug aan de energiemanager.\n"
+        "Zonder dat weet Dynamic ESS niet in welke modus we staan en stuurt hij geen\n"
+        "instructies - dan lijkt alles te werken terwijl er niets gebeurt.\n\n"
+        "De knop 'systeeminfo opvragen' beantwoordt in een klik of deze paal tijdens het\n"
+        "laden van drie fasen naar een kan schakelen. Kan hij dat niet, dan negeert de API\n"
+        "Force1Phase STILZWIJGEND en laadt hij op driemaal het ingeplande vermogen. Zet\n"
+        "EENFASIG bovenin build.py dan op False."
+    )),
+    G3: ("cmt_aansturing", "Wie mag er sturen, en wat begrenst dat", 250, 750, (
+        "Drie stuurders komen hier binnen: de handbediening uit VRM, de S2-instructies van\n"
+        "Dynamic ESS, en het tijdsblok van gepland laden. Welke het wordt hangt af van de\n"
+        "modus die VRM meldt; die lezen we onderin dit blok uit.\n\n"
+        "DYNAMIC ESS GAAT BOVEN ONS EIGEN ALGORITME. In Automatisch klemt de begrenzer\n"
+        "niet en blijft de fail-safe uit: die bewaakt zichzelf, en onze vangnetten zouden\n"
+        "zijn planning alleen maar in de weg zitten. De lastverdeling en de fail-safe\n"
+        "gelden dus alleen bij handmatig en gepland laden.\n\n"
+        "De hartslag elke 5 minuten houdt de laadstroom in stand. Dynamic ESS herhaalt een\n"
+        "ongewijzigd setpoint namelijk niet, en zonder hartslag zou de fail-safe daar een\n"
+        "stille sessie in zien."
+    )),
+    G4: ("cmt_laadnu", "Alleen om te testen", 250, 1940, (
+        "Bootst de knop 'laad nu' in VRM na, door de vlaggen te schrijven die VRM daarvoor\n"
+        "gebruikt. Handig om te zien wat Dynamic ESS dan vraagt en welke modus hij kiest.\n\n"
+        "Dit blok hoort niet bij het dagelijks gebruik; in VRM zelf zit dezelfde knop."
+    )),
+}
+
+for gid, (nid, naam, x, y, uitleg) in TOELICHTING.items():
+    nodes.append({"id": nid, "type": "comment", "z": TAB, "g": gid, "name": naam,
+                  "info": uitleg, "x": x, "y": y, "wires": []})
+    for n in nodes:
+        if n["id"] == gid:
+            n["nodes"].insert(0, nid)
+
 
 for n in nodes:
     if n["id"] in POSITIES:
