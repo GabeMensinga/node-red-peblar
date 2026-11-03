@@ -94,9 +94,15 @@ module.exports = function (RED) {
     // --- Schrijven --------------------------------------------------------------
 
     /**
-     * Past één laadstroom toe, inclusief alle grenzen.
+     * Past één laadstroom toe, inclusief alle grenzen, en desgewenst in dezelfde
+     * schrijfactie het aantal fasen.
+     *
+     * Die twee horen bij elkaar in EEN PATCH. Zet je ze na elkaar, dan sta je
+     * tussendoor op de oude fasen met de nieuwe stroom: van eenfasig 16 A naar
+     * driefasig 6 A gaat dan even over driefasig 16 A, oftewel 11 kW.
+     *
      * @param {number} requestedMa
-     * @param {{failSafe?: boolean}} [options]
+     * @param {{failSafe?: boolean, force1Phase?: boolean}} [options]
      * @returns {Promise<object>} verslag van wat er wel of niet gebeurd is
      */
     function applyCurrent (requestedMa, options) {
@@ -105,6 +111,8 @@ module.exports = function (RED) {
 
       return charger.readEvInterface().then(ev => {
         const previousMa = typeof ev.ChargeCurrentLimit === 'number' ? ev.ChargeCurrentLimit : null
+        const previous1Phase = typeof ev.Force1Phase === 'boolean' ? ev.Force1Phase : null
+        const wilFaseWissel = opts.force1Phase !== undefined && opts.force1Phase !== previous1Phase
         const report = {
           requestedMa: Math.round(requestedMa),
           targetMa: clamped.ma,
@@ -117,8 +125,16 @@ module.exports = function (RED) {
           dryRun,
           reason: null
         }
+        if (opts.force1Phase !== undefined) {
+          report.force1Phase = opts.force1Phase
+          report.previous1Phase = previous1Phase
+          report.phaseSwitch = wilFaseWissel
+        }
 
-        if (!needsWrite(clamped.ma, previousMa, writeThresholdMa)) {
+        // Een fasewissel moet altijd door, ook als de stroom gelijk blijft: anders
+        // blijft de paal op het oude aantal fasen staan terwijl de modus iets anders
+        // zegt, en levert hij een heel ander vermogen dan de energiemanager verwacht.
+        if (!wilFaseWissel && !needsWrite(clamped.ma, previousMa, writeThresholdMa)) {
           report.reason = 'verschil met ' + previousMa + ' mA onder drempel van ' + writeThresholdMa + ' mA'
           return report
         }
@@ -131,13 +147,17 @@ module.exports = function (RED) {
         }
 
         if (dryRun) {
-          report.reason = 'dry-run: zou ' + clamped.ma + ' mA schrijven (nu ' + previousMa + ' mA)'
+          report.reason = 'dry-run: zou ' + clamped.ma + ' mA schrijven (nu ' + previousMa + ' mA)' +
+            (wilFaseWissel ? ' en overschakelen naar ' + (opts.force1Phase ? 'een' : 'drie') + ' fase(n)' : '')
           return report
         }
 
         if (report.pause) pauseLimiter.register()
 
-        return charger.client.setChargeCurrentLimit(clamped.ma).then(() => {
+        const velden = { chargeCurrentLimitMa: clamped.ma }
+        if (wilFaseWissel) velden.force1Phase = opts.force1Phase
+
+        return charger.client.patchEvInterface(velden).then(() => {
           charger.invalidateEvInterface()
           report.written = true
           report.reason = 'geschreven'
@@ -185,10 +205,11 @@ module.exports = function (RED) {
         return
       }
       const prefix = report.failSafe ? 'fail-safe ' : ''
+      const fasen = report.force1Phase === undefined ? '' : (report.force1Phase ? ' · 1 fase' : ' · 3 fasen')
       if (report.written) {
-        node.status({ fill: 'green', shape: 'dot', text: prefix + report.targetMa + ' mA' })
+        node.status({ fill: 'green', shape: 'dot', text: prefix + report.targetMa + ' mA' + fasen })
       } else {
-        node.status({ fill: dryRun ? 'blue' : 'grey', shape: 'ring', text: prefix + (dryRun ? 'dry-run ' : '') + report.targetMa + ' mA' })
+        node.status({ fill: dryRun ? 'blue' : 'grey', shape: 'ring', text: prefix + (dryRun ? 'dry-run ' : '') + report.targetMa + ' mA' + fasen })
       }
     }
 
@@ -207,19 +228,13 @@ module.exports = function (RED) {
       const writesPhase = request.force1Phase !== undefined
 
       Promise.resolve()
-        .then(() => (writesCurrent ? applyCurrent(request.currentMa) : null))
-        .then(currentReport => {
-          if (!writesPhase) return currentReport
-          return applyForce1Phase(request.force1Phase).then(phaseReport => {
-            if (!currentReport) return phaseReport
-            // Beide verslagen samenvoegen zonder velden van de laadstroom te overschrijven:
-            // die is het belangrijkst om terug te kunnen lezen.
-            return Object.assign({}, currentReport, {
-              force1Phase: phaseReport.force1Phase,
-              force1PhaseWritten: phaseReport.written,
-              force1PhaseReason: phaseReport.reason
-            })
-          })
+        .then(() => {
+          // Gaan ze samen, dan in een keer: zie de toelichting bij applyCurrent.
+          if (writesCurrent) {
+            return applyCurrent(request.currentMa,
+              writesPhase ? { force1Phase: request.force1Phase } : undefined)
+          }
+          return writesPhase ? applyForce1Phase(request.force1Phase) : null
         })
         .then(report => {
           showStatus(report)

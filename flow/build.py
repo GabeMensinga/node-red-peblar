@@ -7,6 +7,7 @@ zichzelf te lezen is.
 """
 
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -22,6 +23,12 @@ FASES = 3
 FASESPANNING_V = 230           # moet overeenkomen met fn_modus_naar_peblar.js
 VENSTER_BESTAND = "/data/peblar-state/venster.json"  # map wordt door deploy/sync.sh gemaakt
 
+# De schrijf-node staat standaard in dry-run: wie dit voorbeeld voor het eerst
+# importeert hoort eerst te kunnen kijken wat er zou gebeuren. Draai je dit voor een
+# installatie die al live is, bouw dan met PEBLAR_DRYRUN=0 - anders staat de node na
+# een import weer stil en lijkt alles stuk.
+DRY_RUN = os.environ.get("PEBLAR_DRYRUN", "1") != "0"
+
 # Welke D-Bus-diensten we uitlezen. Deze verschillen per installatie; staat er iets
 # anders bij jou, kies de dienst dan in de node zelf (dat vult hetzelfde veld in).
 # Zoek ze op met `dbus -y` op de GX: de netmeter heet com.victronenergy.grid.<iets>,
@@ -32,6 +39,8 @@ NETMETER_SERVICE = "com.victronenergy.grid/1"
 MODE_STANDBY = "7c3f0a20-0000-4000-8000-000000000001"
 MODE_LADEN = "7c3f0a20-0000-4000-8000-000000000002"
 MODE_LADEN_MAX = "7c3f0a20-0000-4000-8000-000000000005"
+MODE_LADEN_1F = "7c3f0a20-0000-4000-8000-000000000006"
+MODE_LADEN_1F_MAX = "7c3f0a20-0000-4000-8000-000000000007"
 RESOURCE_ID = "7c3f0a20-1111-4000-8000-0000000000a1"
 
 
@@ -39,24 +48,39 @@ def fn(naam: str) -> str:
     """Leest een functiebestand en vult de modus-id's in, zodat de code en de
     systeembeschrijving nooit uit elkaar kunnen lopen."""
     tekst = (HERE / f"fn_{naam}.js").read_text()
-    return (tekst.replace("__MODE_STANDBY__", MODE_STANDBY)
-                 .replace("__MODE_LADEN_MAX__", MODE_LADEN_MAX)
-                 .replace("__MODE_LADEN__", MODE_LADEN))
+    # Langste sleutel eerst, anders eet __MODE_LADEN__ de voorkant van de andere op.
+    for sleutel, waarde in sorted({
+        "__MODE_STANDBY__": MODE_STANDBY,
+        "__MODE_LADEN__": MODE_LADEN,
+        "__MODE_LADEN_MAX__": MODE_LADEN_MAX,
+        "__MODE_LADEN_1F__": MODE_LADEN_1F,
+        "__MODE_LADEN_1F_MAX__": MODE_LADEN_1F_MAX,
+    }.items(), key=lambda kv: -len(kv[0])):
+        tekst = tekst.replace(sleutel, waarde)
+    return tekst
 
 
-def vermogensbereik(min_w_per_fase: int, max_w_per_fase: int) -> list:
-    """Totaalvermogen als symmetrische driefasegrootheid.
+def vermogensbereik(min_totaal_w: float, max_totaal_w: float) -> list:
+    """Een bereik in totaalvermogen, als symmetrische driefasegrootheid.
 
     Moet dezelfde grootheid zijn als de meting die de virtuele lader stuurt
     (ELECTRIC.POWER.3_PHASE_SYMMETRIC); een beschrijving met andere grootheden dan
-    de manager zegt te leveren mag een CEM weigeren. De getallen blijven gelijk:
-    drie fasen opgeteld is wat de CEM toch al van de losse bereiken maakte.
+    de manager zegt te leveren mag een CEM weigeren. Ook de eenfasige modi melden
+    hun totaal in deze grootheid - dat is wat de energiemanager aan het net ziet,
+    en een andere grootheid zou hij kunnen weigeren.
     """
     return [{
         "commodity_quantity": "ELECTRIC.POWER.3_PHASE_SYMMETRIC",
-        "start_of_range": min_w_per_fase * FASES,
-        "end_of_range": max_w_per_fase * FASES,
+        "start_of_range": round(min_totaal_w),
+        "end_of_range": round(max_totaal_w),
     }]
+
+
+MAX_STROOM_A = MAX_STROOM_MA // 1000
+W_3F_MIN = MIN_STROOM_A * FASESPANNING_V * FASES    # 4140 W
+W_3F_MAX = MAX_STROOM_A * FASESPANNING_V * FASES    # 11040 W
+W_1F_MIN = MIN_STROOM_A * FASESPANNING_V            # 1380 W
+W_1F_MAX = MAX_STROOM_A * FASESPANNING_V            # 3680 W
 
 
 SYSTEEMBESCHRIJVING = {
@@ -70,8 +94,7 @@ SYSTEEMBESCHRIJVING = {
         {
             "id": MODE_LADEN,
             "diagnostic_label": "Laden",
-            "power_ranges": vermogensbereik(MIN_STROOM_A * FASESPANNING_V,
-                                            (MAX_STROOM_MA // 1000) * FASESPANNING_V),
+            "power_ranges": vermogensbereik(W_3F_MIN, W_3F_MAX),
             "abnormal_condition_only": False,
         },
         # Dezelfde bovengrens, maar als VAST vermogen in plaats van een bereik.
@@ -91,8 +114,25 @@ SYSTEEMBESCHRIJVING = {
         {
             "id": MODE_LADEN_MAX,
             "diagnostic_label": "Laden maximaal",
-            "power_ranges": vermogensbereik((MAX_STROOM_MA // 1000) * FASESPANNING_V,
-                                            (MAX_STROOM_MA // 1000) * FASESPANNING_V),
+            "power_ranges": vermogensbereik(W_3F_MAX, W_3F_MAX),
+            "abnormal_condition_only": False,
+        },
+        # Eenfasig. Driefasig kan niet onder 4140 W - 6 A is de ondergrens van de
+        # laadstandaard en die geldt per fase - en dat is te grof als er nog maar een
+        # paar kWh bij hoeft. Op een fase begint het bij 1380 W.
+        {
+            "id": MODE_LADEN_1F,
+            "diagnostic_label": "Laden op 1 fase",
+            "power_ranges": vermogensbereik(W_1F_MIN, W_1F_MAX),
+            "abnormal_condition_only": False,
+        },
+        # Dicht het gat tussen eenfasig vol (3680 W) en driefasig minimaal (4140 W).
+        # Zonder deze modus valt een setpoint daartussen in geen enkel bereik, en dan
+        # wint Standby op het kleinste verschil: dan laadt hij niet.
+        {
+            "id": MODE_LADEN_1F_MAX,
+            "diagnostic_label": "Laden op 1 fase, maximaal",
+            "power_ranges": vermogensbereik(W_1F_MAX, W_1F_MAX),
             "abnormal_condition_only": False,
         },
     ],
@@ -100,13 +140,14 @@ SYSTEEMBESCHRIJVING = {
     # vanaf de actieve bereikbaar zijn. De pauzelimiet van de Peblar (3 per 10 min)
     # wordt door de schrijf-node bewaakt, niet door S2.
     "transitions": [
-        {"id": f"7c3f0a20-0000-4000-8000-00000000001{i}", "from": van, "to": naar,
+        {"id": f"7c3f0a20-0000-4000-8000-0000000001{i:02d}", "from": van, "to": naar,
          "abnormal_condition_only": False, "blocking_timers": [], "start_timers": []}
-        for i, (van, naar) in enumerate([
-            (MODE_STANDBY, MODE_LADEN), (MODE_STANDBY, MODE_LADEN_MAX),
-            (MODE_LADEN, MODE_STANDBY), (MODE_LADEN, MODE_LADEN_MAX),
-            (MODE_LADEN_MAX, MODE_STANDBY), (MODE_LADEN_MAX, MODE_LADEN),
-        ])
+        for i, (van, naar) in enumerate(
+            (a, b)
+            for a in (MODE_STANDBY, MODE_LADEN, MODE_LADEN_MAX, MODE_LADEN_1F, MODE_LADEN_1F_MAX)
+            for b in (MODE_STANDBY, MODE_LADEN, MODE_LADEN_MAX, MODE_LADEN_1F, MODE_LADEN_1F_MAX)
+            if a != b
+        )
     ],
     "timers": [],
 }
@@ -183,7 +224,8 @@ nodes.append({
         "  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n"
         "- De schrijf-node staat in DRY-RUN. Hij rekent alles door en schrijft niets.\n"
         "  Zet dat pas uit als de debug-uitvoer klopt en niets anders meer naar dezelfde\n"
-        "  paal schrijft - nooit twee schrijvers tegelijk.\n"
+        "  paal schrijft - nooit twee schrijvers tegelijk. Bouw je dit bestand opnieuw\n"
+        "  voor een installatie die al draait, gebruik dan PEBLAR_DRYRUN=0.\n"
         "\n"
         "AANPASSEN VOOR JOUW INSTALLATIE:\n"
         "- resourceId in de s2-rm-config MOET uniek zijn per installatie. Laat niet twee\n"
@@ -301,7 +343,7 @@ nodes += [
     link_out("lk_out_modus_antwoord", "modus melden", 620, 1000, G3, ["lk_in_modus_melden"]),
     {"id": "peblar_write", "type": "peblar-write", "z": TAB, "g": G3,
      "name": "Peblar: laadstroom zetten", "charger": "cfg_peblar", "action": "current",
-     "unit": "mA", "dryRun": True, "writeThresholdMa": 500, "maxCurrentMa": 0,
+     "unit": "mA", "dryRun": DRY_RUN, "writeThresholdMa": 500, "maxCurrentMa": 0,
      "minStartMa": MIN_STROOM_A * 1000, "maxPauses": 3, "pauseWindowMin": 10,
      "failSafeS": 900, "failSafeMa": 0,
      "x": 650, "y": 890, "wires": [["fn_bevestiging"]]},
