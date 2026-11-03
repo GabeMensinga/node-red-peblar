@@ -155,6 +155,16 @@ Het aantal fasen en de laadstroom gaan altijd in **één** PATCH naar de paal. N
 schrijven zou betekenen dat je tussendoor op de oude fasen met de nieuwe stroom staat:
 van eenfasig 16 A naar driefasig 6 A gaat dan even over driefasig 16 A, oftewel 11 kW.
 
+Overschakelen mag tijdens het laden; de spec zegt daarover: *"If charging is already
+ongoing, a switch-over from 3 to 1 phase is done automatically by the charger."*
+
+**Niet elke Peblar kan fasen wisselen**, en de API negeert `Force1Phase` dan
+*stilzwijgend*. Dat is niet onschuldig: de energiemanager plant dan 1380–3680 W in
+terwijl er driefasig geladen wordt, dus drie keer zoveel. De leesnode controleert
+daarom na hoeveel fasen er werkelijk stroom voeren en waarschuwt als dat niet klopt.
+Komt die waarschuwing, bouw dan met `PEBLAR_EENFASIG=0`; de eenfasige modi worden dan
+niet meer aangeboden.
+
 ## Wie stuurt er
 
 De voorbeeldflow laat de `/Mode` van de lader bepalen wie aan zet is, en de drie
