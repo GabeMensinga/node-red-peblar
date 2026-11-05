@@ -131,10 +131,11 @@ separate route:
 
 - **Victron's Vehicle Integration in VRM** — *Preferences → Integrations → Vehicles*.
   It reads the state of charge from the car: Tesla and Volvo directly, every other brand
-  through [Enode](https://enode.com). It is paid per VRM site and has requirements of
-  its own (Venus OS 3.70 or newer, and a Victron EV Charging Station in the system —
-  which the *virtual* charger this flow registers may or may not satisfy). Check it
-  against Victron's documentation before counting on it.
+  through [Enode](https://enode.com). It is paid per VRM site, and which Venus OS
+  version you need depends on the charger: **3.70** or newer with Victron's own EV
+  Charging Station, but **3.90-beta10** or newer for any other charger — and a charger
+  registered by this flow is one of those. Check it against Victron's documentation
+  before counting on it.
 - **[Enode](https://enode.com) directly**, if you are not on VRM or you want the state
   of charge inside the flow rather than in VRM. One integration, many brands, a
   subscription, and a third party holding the keys to your car.
