@@ -8,25 +8,31 @@ const { isPause, clampCurrent, needsWrite, PauseLimiter, FailSafeTimer } = requi
 const LIMITS_11KW = { maxMa: 16000, minStartMa: 6000 }
 
 test('een gewone waarde gaat ongewijzigd door', () => {
-  assert.deepStrictEqual(clampCurrent(10000, LIMITS_11KW), { ma: 10000, adjusted: false, reason: null })
+  assert.deepStrictEqual(clampCurrent(10000, LIMITS_11KW),
+    { ma: 10000, adjusted: false, reasonCode: null, reasonParams: {} })
 })
 
 test('boven de installatiegrens wordt afgekapt', () => {
   const result = clampCurrent(32000, LIMITS_11KW)
   assert.strictEqual(result.ma, 16000)
   assert.strictEqual(result.adjusted, true)
+  assert.strictEqual(result.reasonCode, 'clampedToMax')
+  assert.deepStrictEqual(result.reasonParams, { maxMa: 16000 })
 })
 
 test('onder de startdrempel wordt pauze, niet stiekem opgehoogd', () => {
   const result = clampCurrent(3000, LIMITS_11KW)
   assert.strictEqual(result.ma, 0)
   assert.strictEqual(result.adjusted, true)
+  assert.strictEqual(result.reasonCode, 'belowStartCurrent')
+  assert.deepStrictEqual(result.reasonParams, { requestedMa: 3000, minStartMa: 6000 })
 })
 
 test('0 en negatief zijn allebei pauze', () => {
   assert.strictEqual(clampCurrent(0, LIMITS_11KW).ma, 0)
   assert.strictEqual(clampCurrent(-500, LIMITS_11KW).ma, 0)
   assert.strictEqual(clampCurrent(0, LIMITS_11KW).adjusted, false)
+  assert.strictEqual(clampCurrent(-500, LIMITS_11KW).reasonCode, 'negativeAsPause')
 })
 
 test('iets anders dan een getal is een programmeerfout', () => {

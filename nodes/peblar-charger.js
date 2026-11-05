@@ -26,7 +26,7 @@ module.exports = function (RED) {
 
     const token = resolveToken(node.credentials && node.credentials.token)
     if (!token) {
-      node.warn('geen API-token ingesteld — alleen /health werkt zonder token')
+      node.warn(RED._('peblar-charger.warn.noToken'))
     }
 
     node.client = new PeblarClient({
@@ -75,7 +75,7 @@ module.exports = function (RED) {
   RED.httpAdmin.get('/peblar-charger/:id/health', RED.auth.needsPermission('peblar-charger.read'), function (req, res) {
     const node = RED.nodes.getNode(req.params.id)
     if (!node || !node.client) {
-      res.json({ ok: false, error: 'node nog niet uitgerold — klik eerst op Deploy' })
+      res.json({ ok: false, error: RED._('peblar-charger.test.notDeployed') })
       return
     }
     node.client.health()

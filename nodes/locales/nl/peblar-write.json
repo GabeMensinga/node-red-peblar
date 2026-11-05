@@ -1,0 +1,67 @@
+{
+  "peblar-write": {
+    "palette": "peblar schrijven",
+    "label": {
+      "name": "Naam",
+      "charger": "Laadpaal",
+      "writes": "Schrijft",
+      "numberIs": "Getal is",
+      "dryRun": "Dry-run (niets echt schrijven)",
+      "maxCurrent": "Max. stroom",
+      "minStart": "Startdrempel",
+      "writeThreshold": "Schrijfdrempel",
+      "maxPauses": "Max. pauzes",
+      "failSafeAfter": "Fail-safe na",
+      "fallbackValue": "Terugvalwaarde",
+      "nodeCurrent": "stroom",
+      "nodePhase": "1 fase"
+    },
+    "placeholder": {
+      "name": "laadstroom zetten"
+    },
+    "action": {
+      "current": "laadstroom"
+    },
+    "unit": {
+      "per": "per",
+      "min": "min",
+      "sIdle": "s stilte"
+    },
+    "hint": {
+      "fromCharger": "(0 = van de laadpaal-config)",
+      "off": "(0 = uit)"
+    },
+    "status": {
+      "noCharger": "geen laadpaal gekozen",
+      "ready": "gereed",
+      "dryRun": "dry-run",
+      "dryRunPrefix": "dry-run ",
+      "failSafePrefix": "fail-safe ",
+      "phase1": " · 1 fase",
+      "phase3": " · 3 fasen",
+      "badPayload": "payload",
+      "error": "fout"
+    },
+    "reason": {
+      "written": "geschreven",
+      "belowThreshold": "verschil met __previousMa__ mA onder drempel van __thresholdMa__ mA",
+      "pauseLimit": "pauzelimiet bereikt (__maxPauses__ per __windowMin__ min) — ruimte over __retryAfterS__ s",
+      "dryRun": "dry-run: zou __targetMa__ mA schrijven (nu __previousMa__ mA)",
+      "dryRunForce1Phase": "dry-run: zou Force1Phase=__enabled__ schrijven",
+      "andPhase1": " en overschakelen naar één fase",
+      "andPhase3": " en overschakelen naar drie fasen",
+      "clampedToMax": "afgekapt op installatiegrens __maxMa__ mA",
+      "belowStartCurrent": "__requestedMa__ mA ligt onder de startdrempel __minStartMa__ mA — pauze",
+      "negativeAsPause": "negatief verzoek als pauze gelezen"
+    },
+    "warn": {
+      "failSafe": "fail-safe: __seconds__ s geen setpoint ontvangen — terug naar __fallbackMa__ mA"
+    },
+    "error": {
+      "badPayload": "onbegrepen payload: __payload__",
+      "badPayloadType": "onbegrepen payload van het type __type__",
+      "missingField": "payload bevat geen currentLimitMa, currentA, pause of force1Phase",
+      "failSafe": "fail-safe mislukt: __message__"
+    }
+  }
+}

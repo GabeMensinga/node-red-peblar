@@ -1,101 +1,110 @@
 <script type="text/javascript">
-  RED.nodes.registerType('peblar-charger', {
-    category: 'config',
-    defaults: {
-      name: { value: '' },
-      host: { value: '', required: true },
-      useTls: { value: false },
-      rejectUnauthorized: { value: true },
-      timeoutMs: { value: 5000, validate: RED.validators.number() },
-      maxCurrentMa: { value: 16000, validate: RED.validators.number() }
-    },
-    credentials: {
-      token: { type: 'password' }
-    },
-    label: function () {
-      return this.name || this.host || 'peblar'
-    },
-    oneditprepare: function () {
-      const node = this
-      $('#node-config-input-useTls').on('change', function () {
-        $('#peblar-tls-row').toggle($(this).is(':checked'))
-      }).trigger('change')
+  (function () {
+    // `def._` zet Node-RED klaar zodra registerType geweest is, en die weet van welke
+    // node de vertalingen zijn. Vandaar de closure: `this._` is binnen een handler
+    // niet per se de node meer.
+    const def = {
+      category: 'config',
+      defaults: {
+        name: { value: '' },
+        host: { value: '', required: true },
+        useTls: { value: false },
+        rejectUnauthorized: { value: true },
+        timeoutMs: { value: 5000, validate: RED.validators.number() },
+        maxCurrentMa: { value: 16000, validate: RED.validators.number() }
+      },
+      credentials: {
+        token: { type: 'password' }
+      },
+      label: function () {
+        return this.name || this.host || 'peblar'
+      },
+      oneditprepare: function () {
+        const node = this
+        $('#node-config-input-useTls').on('change', function () {
+          $('#peblar-tls-row').toggle($(this).is(':checked'))
+        }).trigger('change')
 
-      $('#peblar-test').on('click', function () {
-        const result = $('#peblar-test-result')
-        result.text('bezig…')
-        $.getJSON('peblar-charger/' + node.id + '/health', function (data) {
-          if (data.ok) {
-            result.css('color', '#4a9').text('verbonden — API ' + (data.health.ApiVersion || '?') +
-              ', modus ' + data.health.AccessMode)
-          } else {
-            result.css('color', '#a44').text('mislukt: ' + data.error)
-          }
-        }).fail(function () {
-          result.css('color', '#a44').text('kon de testaanroep niet doen')
+        $('#peblar-test').on('click', function () {
+          const result = $('#peblar-test-result')
+          result.text(def._('peblar-charger.test.busy'))
+          $.getJSON('peblar-charger/' + node.id + '/health', function (data) {
+            if (data.ok) {
+              result.css('color', '#4a9').text(def._('peblar-charger.test.ok', {
+                api: data.health.ApiVersion || '?',
+                mode: data.health.AccessMode
+              }))
+            } else {
+              result.css('color', '#a44').text(def._('peblar-charger.test.failed', { error: data.error }))
+            }
+          }).fail(function () {
+            result.css('color', '#a44').text(def._('peblar-charger.test.unreachable'))
+          })
         })
-      })
+      }
     }
-  })
+    RED.nodes.registerType('peblar-charger', def)
+  })()
 </script>
 
 <script type="text/html" data-template-name="peblar-charger">
   <div class="form-row">
-    <label for="node-config-input-name"><i class="fa fa-tag"></i> Naam</label>
-    <input type="text" id="node-config-input-name" placeholder="Peblar">
+    <label for="node-config-input-name"><i class="fa fa-tag"></i> <span data-i18n="peblar-charger.label.name"></span></label>
+    <input type="text" id="node-config-input-name" data-i18n="[placeholder]peblar-charger.placeholder.name">
   </div>
   <div class="form-row">
-    <label for="node-config-input-host"><i class="fa fa-globe"></i> Host</label>
-    <input type="text" id="node-config-input-host" placeholder="192.168.1.50">
+    <label for="node-config-input-host"><i class="fa fa-globe"></i> <span data-i18n="peblar-charger.label.host"></span></label>
+    <input type="text" id="node-config-input-host" data-i18n="[placeholder]peblar-charger.placeholder.host">
   </div>
   <div class="form-row">
-    <label for="node-config-input-token"><i class="fa fa-key"></i> Token</label>
-    <input type="password" id="node-config-input-token" placeholder="64 tekens, of ${PEBLAR_TOKEN}">
+    <label for="node-config-input-token"><i class="fa fa-key"></i> <span data-i18n="peblar-charger.label.token"></span></label>
+    <input type="password" id="node-config-input-token" data-i18n="[placeholder]peblar-charger.placeholder.token">
   </div>
   <div class="form-row">
-    <label for="node-config-input-maxCurrentMa"><i class="fa fa-bolt"></i> Max. stroom</label>
-    <input type="number" id="node-config-input-maxCurrentMa" step="500"> mA per fase
+    <label for="node-config-input-maxCurrentMa"><i class="fa fa-bolt"></i> <span data-i18n="peblar-charger.label.maxCurrent"></span></label>
+    <input type="number" id="node-config-input-maxCurrentMa" step="500"> <span data-i18n="peblar-charger.unit.maPerPhase"></span>
   </div>
   <div class="form-row">
-    <label for="node-config-input-timeoutMs"><i class="fa fa-clock-o"></i> Time-out</label>
-    <input type="number" id="node-config-input-timeoutMs" step="500"> ms
+    <label for="node-config-input-timeoutMs"><i class="fa fa-clock-o"></i> <span data-i18n="peblar-charger.label.timeout"></span></label>
+    <input type="number" id="node-config-input-timeoutMs" step="500"> <span data-i18n="peblar-charger.unit.ms"></span>
   </div>
   <div class="form-row">
     <label for="node-config-input-useTls" style="width:auto">
-      <input type="checkbox" id="node-config-input-useTls" style="width:auto;vertical-align:top"> HTTPS gebruiken
+      <input type="checkbox" id="node-config-input-useTls" style="width:auto;vertical-align:top">
+      <span data-i18n="peblar-charger.label.useTls"></span>
     </label>
   </div>
   <div class="form-row" id="peblar-tls-row">
     <label for="node-config-input-rejectUnauthorized" style="width:auto">
       <input type="checkbox" id="node-config-input-rejectUnauthorized" style="width:auto;vertical-align:top">
-      Certificaat controleren
+      <span data-i18n="peblar-charger.label.verifyCertificate"></span>
     </label>
   </div>
   <div class="form-row">
-    <button type="button" class="red-ui-button" id="peblar-test">Verbinding testen</button>
+    <button type="button" class="red-ui-button" id="peblar-test" data-i18n="peblar-charger.label.test"></button>
     <span id="peblar-test-result" style="margin-left:8px"></span>
   </div>
 </script>
 
 <script type="text/html" data-help-name="peblar-charger">
-  <p>De verbinding met één Peblar-laadpaal. Alle <code>peblar</code>-nodes die hiernaar
-  verwijzen delen deze verbinding, zodat de snelheidsbegrenzing van de paal
-  (5 verzoeken/s voor alle clients samen) over de hele flow klopt.</p>
+  <p>The connection to one Peblar charger. Every <code>peblar</code> node that points at
+  this config shares the connection, so the charger's rate limit (5 requests/s across all
+  clients together) is respected across the whole flow.</p>
 
-  <h3>Instellingen</h3>
+  <h3>Settings</h3>
   <dl class="message-properties">
-    <dt>Host</dt><dd>IP of hostnaam, eventueel met poort. Zonder <code>http://</code>.</dd>
-    <dt>Token</dt><dd>Het token van 64 tekens uit <em>Geavanceerde instellingen</em> in de
-      webinterface van de paal. Vul je <code>${PEBLAR_TOKEN}</code> in, dan wordt die
-      omgevingsvariabele gelezen en staat het token niet in de flow.</dd>
-    <dt>Max. stroom</dt><dd>De bovengrens van je eigen installatie, in mA per fase
-      (11 kW = 16000, 22 kW = 32000). Elke schrijfactie wordt hierop afgekapt.</dd>
-    <dt>HTTPS</dt><dd>Standaard uit: de officiële voorbeelden van Peblar gebruiken
-      <code>http://</code>. Zet dit alleen aan als je geverifieerd hebt dat jouw paal
-      TLS aanbiedt.</dd>
+    <dt>Host</dt><dd>IP address or hostname, optionally with a port. Without
+      <code>http://</code>.</dd>
+    <dt>Token</dt><dd>The 64-character token from <em>Advanced settings</em> in the
+      charger's web interface. Enter <code>${PEBLAR_TOKEN}</code> and that environment
+      variable is read instead, so the token stays out of the flow.</dd>
+    <dt>Max. current</dt><dd>The ceiling of your own installation, in mA per phase
+      (11 kW = 16000, 22 kW = 32000). Every write is clamped to it.</dd>
+    <dt>HTTPS</dt><dd>Off by default: Peblar's own examples use <code>http://</code>.
+      Only turn this on once you have verified that your charger offers TLS.</dd>
   </dl>
 
-  <h3>Vooraf</h3>
-  <p>De lokale REST API moet in de webinterface van de paal aangezet zijn, en op
-  <em>ReadWrite</em> staan als je wilt schrijven. Firmware 1.6 of nieuwer.</p>
+  <h3>Before you start</h3>
+  <p>The local REST API has to be enabled in the charger's web interface, and set to
+  <em>ReadWrite</em> if you want to write. Firmware 1.6 or newer.</p>
 </script>
