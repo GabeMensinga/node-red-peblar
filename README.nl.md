@@ -124,11 +124,14 @@ Het is niet meer genoeg zodra hij moet **plannen**. "Om 07:00 op 80%, in de goed
 uren" vraagt drie dingen die dit pakket niet kan leveren: de huidige accustand, het
 doel, en een tijdstip. Die moeten uit de auto komen, langs een eigen weg:
 
-- **Een auto-API-verzamelaar** zoals [Enode](https://enode.com) — de route die ook de
-  EV-koppeling van Victron in VRM gebruikt. Eén koppeling voor veel merken, met een
-  abonnement en een derde partij die de sleutels van je auto in handen heeft.
+- **Een auto-API-dienst** zoals [Enode](https://enode.com), die veel merken via één
+  koppeling ontsluit. Met een abonnement, en een derde partij die de sleutels van je
+  auto in handen heeft.
 - **De API van de fabrikant zelf**, waar die er is (BMW/MINI CarData, Tesla, en
   andere). Meer werk per merk, niemand ertussen.
+- **De EV-koppeling van Victron in VRM zelf**, die de accustand uit de auto leest. Die
+  zat in beta; kijk of jouw auto erbij zit en of hij Dynamic ESS al voedt, voordat je
+  zelf iets bouwt.
 - **Met de hand.** Een vertrektijd en een doel die je zelf invult, en de flow doet de
   rest. Dat is ongeveer wat het blok Gepland laden in `peblar-vrm-dess` doet: het kan
   de accu niet zien, dus vertel je het tijdsblok.
