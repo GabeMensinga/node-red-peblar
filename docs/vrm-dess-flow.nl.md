@@ -14,7 +14,7 @@ Vanaf de Mac in een keer, inclusief tests vooraf:
 
 ```sh
 npm run deploy                       # host uit $CERBO_HOST, anders root@venus.local
-npm run deploy -- root@192.168.88.10 # of expliciet
+npm run deploy -- root@192.168.1.23   # of expliciet
 NO_RESTART=1 npm run deploy          # alleen kopieren, zelf herstarten
 ```
 
@@ -60,7 +60,9 @@ gepland laden binnen een gekozen tijdsblok. Vier dingen zijn installatie-specifi
 
 - **`resourceId` in de s2-rm-config moet uniek zijn per installatie.** Twee systemen met
   hetzelfde id botsen in S2. Genereer een eigen UUID.
-- **Host van de laadpaal**, in de laadpaal-config.
+- **Host van de laadpaal.** Die staat niet in de repo — de gegenereerde flow krijgt
+  een voorbeeldadres. Geef hem mee bij het bouwen (`PEBLAR_HOST=192.168.1.23 npm run flow`,
+  ook te gebruiken bij `npm run deploy`), of vul hem na een import in de laadpaal-config in.
 - **Max. stroom en aantal fasen**: 16000 mA voor een 11 kW Peblar, 32000 voor 22 kW. Die
   bepalen ook het vermogensbereik van de OMBC-modi in `flow/build.py` - pas het daar aan
   en genereer de flow opnieuw, anders vertelt de resourcemanager de CEM iets onwaars.

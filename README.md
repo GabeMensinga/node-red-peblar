@@ -112,6 +112,35 @@ charger is charging three-phase, which is three times as much. Check
 `payload.currentPhasesMa` from the read node to see how many phases actually carry
 current.
 
+## What the charger cannot know: the vehicle's state of charge
+
+A charger learns nothing about the battery on the other side of the cable — the
+standard charging interface does not carry it. These nodes are no exception:
+`peblar read` reports what the *charger* sees (power, current per phase, session
+energy, whether a vehicle is connected and drawing current) and nothing about the car.
+
+That is fine as long as an energy manager only has to **react**. Dynamic ESS can steer
+this charger up and down right now, because the flow registers it as a controllable
+load over S2, and that alone already shifts charging towards cheap hours and solar
+surplus.
+
+It stops being enough the moment you want it to **plan**. "Be at 80% by 07:00, using
+the cheapest hours" needs three things this package cannot supply: the current state of
+charge, the target, and a deadline. Those have to come from the vehicle, over a
+separate route:
+
+- **A vehicle API aggregator** such as [Enode](https://enode.com) — the route Victron's
+  own EV connection in VRM uses. One integration, many brands, a subscription and a
+  third party holding the keys to your car.
+- **The manufacturer's own API**, where one exists (BMW/MINI CarData, Tesla, and
+  others). More work per brand, nobody in between.
+- **By hand.** A departure time and a target you enter yourself, with the flow doing
+  the rest. That is roughly what the scheduled-charging block in `peblar-vrm-dess`
+  does: it cannot see the battery, so you tell it the window instead.
+
+Without one of these, read the setup as *"a controllable charger for Dynamic ESS"*,
+not as *"planned EV charging"*.
+
 ## On a Victron Cerbo GX (Venus OS)
 
 Node-RED on Venus OS reads nodes from `/data/home/nodered/.node-red`, and npm is
