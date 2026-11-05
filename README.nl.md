@@ -10,6 +10,15 @@ Venus OS.
 
 *[English version of this page](README.md).*
 
+## Eisen
+
+| | |
+| --- | --- |
+| Node-RED | 3.0 of nieuwer |
+| Node.js | 18 of nieuwer |
+| Peblar | firmware 1.6 of nieuwer, met de lokale REST API aan |
+| Venus OS | alleen als je dit op een Victron GX draait én wilt dat de Vehicle Integration van VRM de accustand uit de auto leest: **3.90-beta10 of nieuwer**. De gedocumenteerde 3.70 geldt voor de eigen EV Charging Station van Victron; een lader die deze flow aanmeldt telt als die van een ander merk. |
+
 ## Nodes
 
 | Node | Doet |
@@ -24,7 +33,7 @@ Venus OS.
 2. Zet hem op **ReadWrite** (anders geeft elke schrijfactie 403).
 3. Kopieer het **token** van 64 tekens.
 
-Firmware 1.6 of nieuwer. De API zit op `http://<ip>/api/wlac/v1/`.
+De API zit op `http://<ip>/api/wlac/v1/`.
 
 ## Installeren
 
@@ -126,14 +135,9 @@ doel, en een tijdstip. Die moeten uit de auto komen, langs een eigen weg:
 
 - **De Vehicle Integration van Victron in VRM** — *Preferences → Integrations →
   Vehicles*. Die leest de accustand uit de auto: Tesla en Volvo rechtstreeks, elk ander
-  merk via [Enode](https://enode.com). Betaald per VRM-site, en welke Venus OS-versie
-  je nodig hebt hangt af van de lader: **3.70** of nieuwer met de eigen EV Charging
-  Station van Victron, maar **3.90-beta10** of nieuwer voor elke andere lader — en een
-  lader die deze flow aanmeldt is er zo een. Leg het naast de documentatie van Victron
-  voordat je erop rekent.
-- **[Enode](https://enode.com) rechtstreeks**, als je niet op VRM zit of de accustand
-  liever in de flow hebt dan in VRM. Eén koppeling voor veel merken, met een abonnement
-  en een derde partij die de sleutels van je auto in handen heeft.
+  merk via [Enode](https://enode.com). Betaald per VRM-site, en het vraagt een recente
+  Venus OS — zie [Eisen](#eisen). Leg het naast de documentatie van Victron voordat je
+  erop rekent.
 - **De API van de fabrikant zelf**, waar die er is (BMW/MINI CarData, Tesla, en andere).
   Meer werk per merk, niemand ertussen en geen kosten per site.
 - **Met de hand.** Een vertrektijd en een doel die je zelf invult, en de flow doet de
