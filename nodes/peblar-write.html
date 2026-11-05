@@ -1,54 +1,60 @@
 <script type="text/javascript">
-  RED.nodes.registerType('peblar-write', {
-    category: 'Peblar',
-    color: '#8ec5e8',
-    defaults: {
-      name: { value: '' },
-      charger: { value: '', type: 'peblar-charger', required: true },
-      action: { value: 'current' },
-      unit: { value: 'mA' },
-      dryRun: { value: true },
-      writeThresholdMa: { value: 500, validate: RED.validators.number() },
-      maxCurrentMa: { value: 0, validate: RED.validators.number() },
-      minStartMa: { value: 6000, validate: RED.validators.number() },
-      maxPauses: { value: 3, validate: RED.validators.number() },
-      pauseWindowMin: { value: 10, validate: RED.validators.number() },
-      failSafeS: { value: 0, validate: RED.validators.number() },
-      failSafeMa: { value: 0, validate: RED.validators.number() }
-    },
-    inputs: 1,
-    outputs: 1,
-    icon: 'font-awesome/fa-sliders',
-    label: function () {
-      return this.name || 'peblar ' + (this.action === 'force1phase' ? '1 fase' : 'stroom')
-    },
-    paletteLabel: 'peblar schrijven',
-    oneditprepare: function () {
-      $('#node-input-action').on('change', function () {
-        $('.peblar-current-only').toggle($(this).val() === 'current')
-      }).trigger('change')
+  (function () {
+    const def = {
+      category: 'Peblar',
+      color: '#8ec5e8',
+      defaults: {
+        name: { value: '' },
+        charger: { value: '', type: 'peblar-charger', required: true },
+        action: { value: 'current' },
+        unit: { value: 'mA' },
+        dryRun: { value: true },
+        writeThresholdMa: { value: 500, validate: RED.validators.number() },
+        maxCurrentMa: { value: 0, validate: RED.validators.number() },
+        minStartMa: { value: 6000, validate: RED.validators.number() },
+        maxPauses: { value: 3, validate: RED.validators.number() },
+        pauseWindowMin: { value: 10, validate: RED.validators.number() },
+        failSafeS: { value: 0, validate: RED.validators.number() },
+        failSafeMa: { value: 0, validate: RED.validators.number() }
+      },
+      inputs: 1,
+      outputs: 1,
+      icon: 'font-awesome/fa-sliders',
+      label: function () {
+        return this.name || 'peblar ' +
+          def._(this.action === 'force1phase' ? 'peblar-write.label.nodePhase' : 'peblar-write.label.nodeCurrent')
+      },
+      paletteLabel: function () {
+        return def._('peblar-write.palette')
+      },
+      oneditprepare: function () {
+        $('#node-input-action').on('change', function () {
+          $('.peblar-current-only').toggle($(this).val() === 'current')
+        }).trigger('change')
+      }
     }
-  })
+    RED.nodes.registerType('peblar-write', def)
+  })()
 </script>
 
 <script type="text/html" data-template-name="peblar-write">
   <div class="form-row">
-    <label for="node-input-name"><i class="fa fa-tag"></i> Naam</label>
-    <input type="text" id="node-input-name" placeholder="laadstroom zetten">
+    <label for="node-input-name"><i class="fa fa-tag"></i> <span data-i18n="peblar-write.label.name"></span></label>
+    <input type="text" id="node-input-name" data-i18n="[placeholder]peblar-write.placeholder.name">
   </div>
   <div class="form-row">
-    <label for="node-input-charger"><i class="fa fa-plug"></i> Laadpaal</label>
+    <label for="node-input-charger"><i class="fa fa-plug"></i> <span data-i18n="peblar-write.label.charger"></span></label>
     <input type="text" id="node-input-charger">
   </div>
   <div class="form-row">
-    <label for="node-input-action"><i class="fa fa-pencil"></i> Schrijft</label>
+    <label for="node-input-action"><i class="fa fa-pencil"></i> <span data-i18n="peblar-write.label.writes"></span></label>
     <select id="node-input-action">
-      <option value="current">laadstroom</option>
+      <option value="current" data-i18n="peblar-write.action.current"></option>
       <option value="force1phase">Force1Phase</option>
     </select>
   </div>
   <div class="form-row peblar-current-only">
-    <label for="node-input-unit"><i class="fa fa-balance-scale"></i> Getal is</label>
+    <label for="node-input-unit"><i class="fa fa-balance-scale"></i> <span data-i18n="peblar-write.label.numberIs"></span></label>
     <select id="node-input-unit" style="width:120px">
       <option value="mA">mA</option>
       <option value="A">A</option>
@@ -58,81 +64,90 @@
   <div class="form-row">
     <label for="node-input-dryRun" style="width:auto">
       <input type="checkbox" id="node-input-dryRun" style="width:auto;vertical-align:top">
-      Dry-run (niets echt schrijven)
+      <span data-i18n="peblar-write.label.dryRun"></span>
     </label>
   </div>
 
   <hr class="peblar-current-only">
   <div class="form-row peblar-current-only">
-    <label for="node-input-maxCurrentMa"><i class="fa fa-bolt"></i> Max. stroom</label>
+    <label for="node-input-maxCurrentMa"><i class="fa fa-bolt"></i> <span data-i18n="peblar-write.label.maxCurrent"></span></label>
     <input type="number" id="node-input-maxCurrentMa" step="500" style="width:100px"> mA
-    <span style="color:#999">(0 = van de laadpaal-config)</span>
+    <span style="color:#999" data-i18n="peblar-write.hint.fromCharger"></span>
   </div>
   <div class="form-row peblar-current-only">
-    <label for="node-input-minStartMa"><i class="fa fa-play"></i> Startdrempel</label>
+    <label for="node-input-minStartMa"><i class="fa fa-play"></i> <span data-i18n="peblar-write.label.minStart"></span></label>
     <input type="number" id="node-input-minStartMa" step="500" style="width:100px"> mA
   </div>
   <div class="form-row peblar-current-only">
-    <label for="node-input-writeThresholdMa"><i class="fa fa-filter"></i> Schrijfdrempel</label>
+    <label for="node-input-writeThresholdMa"><i class="fa fa-filter"></i> <span data-i18n="peblar-write.label.writeThreshold"></span></label>
     <input type="number" id="node-input-writeThresholdMa" step="100" style="width:100px"> mA
   </div>
   <div class="form-row peblar-current-only">
-    <label for="node-input-maxPauses"><i class="fa fa-pause"></i> Max. pauzes</label>
-    <input type="number" id="node-input-maxPauses" min="1" style="width:60px"> per
-    <input type="number" id="node-input-pauseWindowMin" min="1" style="width:60px"> min
+    <label for="node-input-maxPauses"><i class="fa fa-pause"></i> <span data-i18n="peblar-write.label.maxPauses"></span></label>
+    <input type="number" id="node-input-maxPauses" min="1" style="width:60px">
+    <span data-i18n="peblar-write.unit.per"></span>
+    <input type="number" id="node-input-pauseWindowMin" min="1" style="width:60px">
+    <span data-i18n="peblar-write.unit.min"></span>
   </div>
 
   <hr class="peblar-current-only">
   <div class="form-row peblar-current-only">
-    <label for="node-input-failSafeS"><i class="fa fa-life-ring"></i> Fail-safe na</label>
-    <input type="number" id="node-input-failSafeS" min="0" style="width:80px"> s stilte
-    <span style="color:#999">(0 = uit)</span>
+    <label for="node-input-failSafeS"><i class="fa fa-life-ring"></i> <span data-i18n="peblar-write.label.failSafeAfter"></span></label>
+    <input type="number" id="node-input-failSafeS" min="0" style="width:80px">
+    <span data-i18n="peblar-write.unit.sIdle"></span>
+    <span style="color:#999" data-i18n="peblar-write.hint.off"></span>
   </div>
   <div class="form-row peblar-current-only">
-    <label for="node-input-failSafeMa"><i class="fa fa-arrow-down"></i> Terugvalwaarde</label>
+    <label for="node-input-failSafeMa"><i class="fa fa-arrow-down"></i> <span data-i18n="peblar-write.label.fallbackValue"></span></label>
     <input type="number" id="node-input-failSafeMa" step="500" style="width:100px"> mA
   </div>
 </script>
 
 <script type="text/html" data-help-name="peblar-write">
-  <p>Zet de laadstroom (of <code>Force1Phase</code>) op de Peblar, met de grenzen van de
-  Peblar-spec ertussen.</p>
+  <p>Sets the charge current (or <code>Force1Phase</code>) on the Peblar, with the limits
+  from the Peblar spec in between.</p>
 
-  <h3>Invoer</h3>
+  <h3>Input</h3>
   <dl class="message-properties">
     <dt>payload <span class="property-type">number</span></dt>
-    <dd>De gewenste laadstroom per fase, in mA of A (zie <em>Getal is</em>).</dd>
+    <dd>The wanted charge current per phase, in mA or A (see <em>Number is</em>).</dd>
     <dt>payload <span class="property-type">string</span></dt>
-    <dd><code>pauze</code> / <code>stop</code> = 0 mA, <code>max</code> = de ingestelde
-      bovengrens, of een getal als tekst.</dd>
+    <dd><code>pause</code> / <code>stop</code> = 0 mA, <code>max</code> = the configured
+      ceiling, or a number as text.</dd>
     <dt>payload <span class="property-type">boolean</span></dt>
-    <dd><code>true</code> = laden op de bovengrens, <code>false</code> = pauzeren.</dd>
+    <dd><code>true</code> = charge at the ceiling, <code>false</code> = pause.</dd>
     <dt>payload <span class="property-type">object</span></dt>
     <dd><code>{ currentLimitMa }</code>, <code>{ currentA }</code>,
-      <code>{ pause: true }</code> en/of <code>{ force1Phase }</code>.</dd>
+      <code>{ pause: true }</code> and/or <code>{ force1Phase }</code>.</dd>
   </dl>
 
-  <h3>Uitvoer</h3>
-  <p><code>payload</code> is een verslag: <code>written</code>, <code>dryRun</code>,
+  <h3>Output</h3>
+  <p><code>payload</code> is a report: <code>written</code>, <code>dryRun</code>,
   <code>requestedMa</code>, <code>targetMa</code>, <code>previousMa</code>,
-  <code>pause</code>, <code>adjusted</code> met <code>adjustReason</code>, en
-  <code>reason</code> in gewone taal. Er komt altijd een bericht uit, ook als er niets
-  geschreven is — dan staat in <code>reason</code> waarom niet.</p>
+  <code>pause</code>, <code>adjusted</code> with <code>adjustReason</code>, and
+  <code>reason</code> in plain language. A message always comes out, even when nothing
+  was written — <code>reason</code> then says why not.</p>
+  <p>Next to the two readable fields sit <code>reasonCode</code> and
+  <code>adjustReasonCode</code>: short, stable identifiers
+  (<code>written</code>, <code>belowThreshold</code>, <code>pauseLimit</code>,
+  <code>dryRun</code>, <code>clampedToMax</code>, <code>belowStartCurrent</code>,
+  <code>negativeAsPause</code>). Decide on those rather than on the readable text,
+  which is translated and may change.</p>
 
-  <h3>Grenzen</h3>
+  <h3>Limits</h3>
   <ul>
-    <li><b>Dry-run</b> staat standaard aan: de node rekent alles door en schrijft niets.
-      Zet dit pas uit als je de uitvoer vertrouwt.</li>
-    <li><b>Afkappen</b> op de max. stroom gebeurt altijd, ongeacht wat er binnenkomt.</li>
-    <li><b>Onder de startdrempel</b> (standaard 6000 mA) pauzeert de paal toch — de node
-      maakt daar expliciet 0 mA van in plaats van stilletjes op te hogen.</li>
-    <li><b>Schrijfdrempel</b>: kleinere verschillen worden overgeslagen. Een overgang van
-      of naar pauze telt altijd als groot genoeg.</li>
-    <li><b>Pauzelimiet</b>: Peblar schrijft voor niet vaker dan 3 keer per 10 minuten te
-      pauzeren, om de relais in paal én auto te sparen. De vierde wordt geweigerd, met
-      <code>retryAfterS</code> in de uitvoer.</li>
-    <li><b>Fail-safe</b>: komt er zo lang geen nieuw setpoint binnen, dan schrijft de node
-      de terugvalwaarde en stuurt een bericht met <code>topic: "failsafe"</code>. Zet dit
-      aan zodra iets anders (DESS, een regelaar) de stroom stuurt.</li>
+    <li><b>Dry run</b> is on by default: the node works everything out and writes
+      nothing. Turn it off once you trust the output.</li>
+    <li><b>Clamping</b> to the max. current always happens, whatever comes in.</li>
+    <li><b>Below the start threshold</b> (6000 mA by default) the charger pauses anyway —
+      the node turns that into an explicit 0 mA instead of quietly raising it.</li>
+    <li><b>Write threshold</b>: smaller differences are skipped. A transition into or out
+      of a pause always counts as big enough.</li>
+    <li><b>Pause limit</b>: Peblar prescribes no more than 3 pauses per 10 minutes, to
+      spare the relays in both charger and vehicle. The fourth is refused, with
+      <code>retryAfterS</code> in the output.</li>
+    <li><b>Fail-safe</b>: if no new setpoint arrives for that long, the node writes the
+      fallback value and sends a message with <code>topic: "failsafe"</code>. Turn this on
+      as soon as something else (DESS, a controller) is steering the current.</li>
   </ul>
 </script>

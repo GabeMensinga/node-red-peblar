@@ -15,7 +15,11 @@ UIT = HERE.parent / "examples" / "peblar-vrm-dess.json"
 TAB = "peblar_vrm_tab"
 
 # Installatiegegevens. Pas deze aan als je opstelling anders is.
-PEBLAR_HOST = "192.168.88.93"
+#
+# Het adres van de paal staat bewust NIET in de repo: de flow die hier uit komt is
+# openbaar, en daar hoort geen adres uit iemands thuisnetwerk in. Bouw je voor je
+# eigen installatie, geef het dan mee:  PEBLAR_HOST=192.168.1.23 npm run flow
+PEBLAR_HOST = os.environ.get("PEBLAR_HOST", "192.168.1.50")
 MAX_STROOM_MA = 16000          # 11 kW Peblar: 16 A per fase
 EVCS_INSTANCE = 100            # device-instance van de virtuele lader (zie VRM-modus lezen)
 MIN_STROOM_A = 6               # ondergrens van de laadstandaard

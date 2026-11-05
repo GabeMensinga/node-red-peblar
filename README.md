@@ -1,204 +1,195 @@
 # node-red-contrib-peblar
 
-Node-RED-nodes voor de **lokale REST API** van een Peblar-laadpaal: status lezen en
-laadstroom schrijven, met de grenzen die Peblar zelf voorschrijft ertussen.
+Node-RED nodes for the **local REST API** of a [Peblar](https://peblar.com) EV charger:
+read its state, set the charge current, with the limits Peblar itself prescribes in
+between.
 
-Geen runtime-dependencies — alleen Node's eigen `http`/`https`. Dat is met opzet: zo is
-installeren op een Victron Cerbo GX een map kopiëren en herstarten, zonder npm op
-Venus OS.
+No runtime dependencies — only Node's own `http`/`https`. That is deliberate: it makes
+installing on a Victron Cerbo GX a matter of copying a folder and restarting, without
+needing npm on Venus OS.
+
+*[Nederlandse versie van deze pagina](README.nl.md).*
 
 ## Nodes
 
-| Node | Doet |
+| Node | What it does |
 | --- | --- |
-| `peblar-charger` | config: host, token, TLS, time-out, max. stroom. Deelt één verbinding (en dus één snelheidsbegrenzer) met alle nodes. |
-| `peblar lezen` | `/evinterface` + `/meter` genormaliseerd, of een ruw endpoint. Op een bericht en/of op een interval. |
-| `peblar schrijven` | laadstroom of `Force1Phase`, met afkappen, schrijfdrempel, pauzelimiet, dry-run en fail-safe. |
+| `peblar-charger` | Config node: host, token, TLS, timeout, max. current. Shares one connection (and so one rate limiter) with every node that points at it. |
+| `peblar read` | `/evinterface` + `/meter`, normalised, or one raw endpoint. On a message and/or on an interval. |
+| `peblar write` | Charge current or `Force1Phase`, with clamping, a write threshold, a pause limit, dry run and a fail-safe. |
 
-## Vooraf, op de paal
+## Before you start, on the charger
 
-1. Webinterface → **Geavanceerde instellingen** → lokale REST API **aanzetten**.
-2. Zet hem op **ReadWrite** (anders geeft elke schrijfactie 403).
-3. Kopieer het **token** van 64 tekens.
+1. Web interface → **Advanced settings** → turn the local REST API **on**.
+2. Set it to **ReadWrite** (otherwise every write returns 403).
+3. Copy the **64-character token**.
 
-Firmware 1.6 of nieuwer. De API zit op `http://<ip>/api/wlac/v1/`.
+Firmware 1.6 or newer. The API lives at `http://<ip>/api/wlac/v1/`.
 
-## Installeren
+## Install
 
-Op een gewone Node-RED:
+From the Node-RED editor: **Menu → Manage palette → Install**, search for
+`node-red-contrib-peblar`.
+
+Or from the command line:
 
 ```sh
 cd ~/.node-red
-npm install /pad/naar/node-red-peblar
+npm install node-red-contrib-peblar
 ```
 
-Op een Cerbo GX (Venus OS), zonder npm:
+Restart Node-RED afterwards. The nodes then appear under **Peblar** in the palette.
+
+## Example
+
+**Import → Examples → node-red-contrib-peblar → peblar-basic**: state every 10 seconds,
+three buttons (max / 10 A / pause) into a write node in dry run, plus a catch node.
+
+## Keeping the token out of the flow
+
+Enter `${PEBLAR_TOKEN}` in the token field and the node reads that environment variable
+instead. If you simply type the token, Node-RED stores it encrypted in
+`flows_cred.json` — not in the flow export.
+
+## Safety limits in the write node
+
+All configurable, with these defaults:
+
+- **Dry run is on.** The node works everything out and writes nothing. Turn it off once
+  the debug output looks right.
+- **Clamping** to the installation's max. current (11 kW = 16000 mA/phase), always.
+- **Below 6000 mA** the charger pauses anyway — the node turns that into an explicit
+  0 mA instead of quietly raising it, because raising it would start drawing current.
+- **Write threshold 500 mA**: smaller differences never reach the charger. A transition
+  into or out of a pause always counts as big enough.
+- **At most 3 pauses per 10 minutes** (rolling window). This is literally in the Peblar
+  spec, to spare the relays in both charger and vehicle. The fourth is refused, with
+  `retryAfterS` in the output.
+- **Fail-safe**: if no setpoint arrives for X seconds, the node falls back to a safe
+  value and sends a message with `topic: "failsafe"`. Off by default; turn it on as soon
+  as a controller sits above the node. A message with `topic: "dess"` stops that clock
+  instead: there an energy manager is steering, one that sits above the node and watches
+  itself.
+- **Rate limiting**: the client stays within 5 requests/s (burst 10) and retries a 429
+  once.
+
+## Reason codes
+
+The write node always emits a message, also when it wrote nothing. `reason` explains why
+in plain language and follows the language Node-RED runs in. Next to it sits
+`reasonCode`, a short identifier that never changes:
+
+| `reasonCode` | Meaning |
+| --- | --- |
+| `written` | The charger was written to. |
+| `belowThreshold` | The difference was under the write threshold. |
+| `pauseLimit` | The pause limit was reached; see `retryAfterS`. |
+| `dryRun` | Dry run is on, so nothing was written. |
+
+`adjustReasonCode` says what happened to the requested value before that:
+`clampedToMax`, `belowStartCurrent` or `negativeAsPause`.
+
+**Decide on the codes, not on `reason`** — that text is translated.
+
+## Single phase and three phase
+
+Three-phase charging cannot go below 4140 W: 6 A is the floor of the charging standard
+and it applies per phase. If only a few kWh are still needed, that is too coarse — an
+energy manager trying to place 1.5 kW can do nothing with it. On one phase it starts at
+1380 W.
+
+Phase count and charge current always go to the charger in **one** PATCH. Writing them
+one after another means you sit on the old phase count with the new current in between:
+going from single-phase 16 A to three-phase 6 A would pass through three-phase 16 A, or
+11 kW.
+
+Switching while charging is allowed; the spec says: *"If charging is already ongoing, a
+switch-over from 3 to 1 phase is done automatically by the charger."*
+
+**Not every Peblar can switch phases**, and the API then ignores `Force1Phase`
+*silently*. That is not harmless: an energy manager would plan 1380–3680 W while the
+charger is charging three-phase, which is three times as much. Check
+`payload.currentPhasesMa` from the read node to see how many phases actually carry
+current.
+
+## What the charger cannot know: the vehicle's state of charge
+
+A charger learns nothing about the battery on the other side of the cable — the
+standard charging interface does not carry it. These nodes are no exception:
+`peblar read` reports what the *charger* sees (power, current per phase, session
+energy, whether a vehicle is connected and drawing current) and nothing about the car.
+
+That is fine as long as an energy manager only has to **react**. Dynamic ESS can steer
+this charger up and down right now, because the flow registers it as a controllable
+load over S2, and that alone already shifts charging towards cheap hours and solar
+surplus.
+
+It stops being enough the moment you want it to **plan**. "Be at 80% by 07:00, using
+the cheapest hours" needs three things this package cannot supply: the current state of
+charge, the target, and a deadline. Those have to come from the vehicle, over a
+separate route:
+
+- **A vehicle API service** such as [Enode](https://enode.com), which brokers many
+  brands through one integration. A subscription, and a third party holding the keys to
+  your car.
+- **The manufacturer's own API**, where one exists (BMW/MINI CarData, Tesla, and
+  others). More work per brand, nobody in between.
+- **Victron's own EV link in VRM**, which reads state of charge from the car. It has
+  been in beta; check whether it covers your vehicle, and whether it already feeds
+  Dynamic ESS, before building anything yourself.
+- **By hand.** A departure time and a target you enter yourself, with the flow doing
+  the rest. That is roughly what the scheduled-charging block in `peblar-vrm-dess`
+  does: it cannot see the battery, so you tell it the window instead.
+
+Without one of these, read the setup as *"a controllable charger for Dynamic ESS"*,
+not as *"planned EV charging"*.
+
+## On a Victron Cerbo GX (Venus OS)
+
+Node-RED on Venus OS reads nodes from `/data/home/nodered/.node-red`, and npm is
+available on recent versions:
 
 ```sh
-scp -r node-red-peblar root@<cerbo>:/data/home/nodered/.node-red/node_modules/node-red-contrib-peblar
+ssh root@<cerbo> 'cd /data/home/nodered/.node-red && npm install node-red-contrib-peblar'
 ssh root@<cerbo> 'svc -t /service/node-red-venus'
 ```
 
-Daarna staan de nodes onder **Peblar** in het palet.
+Node-RED only loads node code **at startup** — clicking *Deploy* refreshes your flows,
+not these nodes, so a restart is needed after an upgrade.
 
-## Bijwerken
+This repository also holds `peblar-vrm-dess`, a larger flow that registers the charger as
+a controllable EV charger in Victron VRM and Dynamic ESS over S2. It is not shipped in
+the npm package, because it needs `node-red-contrib-s2` and `node-red-contrib-victron`
+as well: see [`examples/peblar-vrm-dess.json`](examples/peblar-vrm-dess.json) and
+[`flow/`](flow/) in the repository, with notes (in Dutch) in
+[docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
 
-Node-RED laadt de code van een node **alleen bij het opstarten**. Op *Deploy* klikken
-ververst je flows, niet deze nodes — na een codewijziging is een herstart nodig.
+## Language
 
-Vanaf de Mac in een keer, inclusief tests vooraf:
+The editor labels, the help text and the node statuses are available in English and
+Dutch. The editor follows the language set in Node-RED; runtime messages (statuses,
+warnings, `reason`) follow the `lang` setting in `settings.js`, which defaults to the
+locale of the machine Node-RED runs on.
 
-```sh
-npm run deploy                       # host uit $CERBO_HOST, anders root@venus.local
-npm run deploy -- root@192.168.88.10 # of expliciet
-NO_RESTART=1 npm run deploy          # alleen kopieren, zelf herstarten
-```
+Translations live in [`nodes/locales/`](nodes/locales/) — one `.json` with the strings
+and one `.html` with the help text per language. A pull request with another language is
+welcome; `npm test` checks that every language has exactly the same keys.
 
-Het script draait eerst `npm test` en kopieert niets als die falen. Flows en
-instellingen blijven staan; alleen de nodes worden vervangen.
-
-### Of: de Cerbo haalt het zelf van GitHub
-
-`deploy/install-from-github.sh` draait **op** de Cerbo en haalt een tag of branch als
-tarball op. Geen git en geen npm nodig op Venus OS; de nieuwe versie wordt ernaast
-uitgepakt en pas omgewisseld als dat gelukt is.
-
-```sh
-./install-from-github.sh            # laatste op main
-./install-from-github.sh v0.2.0     # een tag
-GITHUB_TOKEN=ghp_... ./install-from-github.sh   # als de repo prive is
-```
-
-Dit staat klaar voor later: er is nog geen repo op GitHub, dus pas bruikbaar zodra die
-er is (zet dan `PEBLAR_REPO=<gebruiker>/<repo>` als de naam afwijkt).
-
-Andersom — een GitHub Action die naar de Cerbo pusht — werkt niet zonder tunnel: het
-toestel zit achter NAT en is niet van buiten bereikbaar. Ophalen vanaf het toestel is
-daarom niet alleen makkelijker maar ook veiliger.
-
-### Versienummer ophogen
+## Development
 
 ```sh
-npm version patch   # 0.1.0 -> 0.1.1, maakt meteen een git-commit en -tag
-npm version minor   # nieuwe mogelijkheid erbij
-npm version major   # iets werkt anders dan eerst
+npm test            # 45 tests against a fake Peblar on localhost, no charger needed
+npm run flow        # rebuild examples/peblar-vrm-dess.json from flow/
+npm run deploy      # rsync to a Cerbo and restart Node-RED (host in $CERBO_HOST)
 ```
 
-Het nummer komt uit `package.json`. In Node-RED zie je het terug onder
-**Menu → Manage palette → Nodes**; handig om te controleren of de nieuwe versie
-echt geladen is na een herstart.
-
-## Token buiten de flow houden
-
-Vul in het tokenveld `${PEBLAR_TOKEN}` in; de node leest dan die omgevingsvariabele.
-Op Venus OS zet je die in het servicescript van Node-RED. Vul je het token gewoon in,
-dan bewaart Node-RED het versleuteld in `flows_cred.json` — niet in de flow-export.
-
-## De voorbeeldflow aanpassen voor je eigen installatie
-
-`peblar-vrm-dess` zet de Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS, met
-gepland laden binnen een gekozen tijdsblok. Vier dingen zijn installatie-specifiek:
-
-- **`resourceId` in de s2-rm-config moet uniek zijn per installatie.** Twee systemen met
-  hetzelfde id botsen in S2. Genereer een eigen UUID.
-- **Host van de laadpaal**, in de laadpaal-config.
-- **Max. stroom en aantal fasen**: 16000 mA voor een 11 kW Peblar, 32000 voor 22 kW. Die
-  bepalen ook het vermogensbereik van de OMBC-modi in `flow/build.py` - pas het daar aan
-  en genereer de flow opnieuw, anders vertelt de resourcemanager de CEM iets onwaars.
-- **De tijdsblokken** en de naam van de virtuele schakelaar bij Gepland laden.
-
-## Veiligheidsgrenzen in de schrijf-node
-
-Allemaal instelbaar, met deze standaarden:
-
-- **Dry-run staat aan.** De node rekent alles door en schrijft niets. Zet dit uit als de
-  debug-uitvoer klopt.
-- **Afkappen** op de max. stroom van de installatie (11 kW = 16000 mA/fase), altijd.
-- **Onder 6000 mA** pauzeert de paal toch — de node maakt daar expliciet 0 mA van in
-  plaats van stil op te hogen, want ophogen zou juist stroom gaan trekken.
-- **Schrijfdrempel 500 mA**: kleinere verschillen gaan niet naar de paal. Een overgang
-  van of naar pauze telt altijd als groot genoeg.
-- **Hooguit 3 pauzes per 10 minuten** (rollend venster). Staat letterlijk zo in de
-  Peblar-spec, om de relais in paal én auto te sparen. De vierde wordt geweigerd, met
-  `retryAfterS` in de uitvoer.
-- **Fail-safe**: komt er X seconden geen setpoint binnen, dan valt de node terug op een
-  veilige waarde en stuurt een bericht met `topic: "failsafe"`. Standaard uit; zet dit
-  aan zodra er een regelaar boven zit. Een bericht met `topic: "dess"` zet de klok juist
-  stil: daar stuurt een energiemanager die boven de node gaat en zichzelf bewaakt.
-- **Snelheidsbegrenzing**: de client houdt zich aan 5 verzoeken/s (piek 10) en probeert
-  een 429 één keer opnieuw.
-
-## Eenfasig en driefasig
-
-Driefasig kan niet onder 4140 W: 6 A is de ondergrens van de laadstandaard en die geldt
-per fase. Hoeft er nog maar een paar kWh bij, dan is dat te grof — een energiemanager
-die 1,5 kW wil wegzetten kan er niets mee. Op één fase begint het bij 1380 W.
-
-De flow meldt daarom vijf bedrijfsmodi aan de energiemanager, en schakelt zelf mee:
-
-| Modus | Vermogen | Fasen |
-| --- | --- | --- |
-| Standby/off | 0 W | — |
-| Laden op 1 fase | 1380–3680 W | 1 |
-| Laden op 1 fase, maximaal | 3680 W | 1 |
-| Laden | 4140–11040 W | 3 |
-| Laden maximaal | 11040 W | 3 |
-
-De twee vaste modi zijn er omdat Dynamic ESS een setpoint niet op het gemelde bereik
-klemt: een bereikmodus doet alleen mee als het setpoint er precies binnen valt. Zonder
-"Laden op 1 fase, maximaal" valt alles tussen 3680 en 4140 W in geen enkel bereik en
-wint Standby, en zonder "Laden maximaal" geldt dat voor alles boven 11040 W — waaronder
-de 22080 W waarmee "laad nu" rekent. `test/flow.test.js` loopt het hele bereik af en
-controleert dat er nergens meer een gat zit.
-
-Het aantal fasen en de laadstroom gaan altijd in **één** PATCH naar de paal. Na elkaar
-schrijven zou betekenen dat je tussendoor op de oude fasen met de nieuwe stroom staat:
-van eenfasig 16 A naar driefasig 6 A gaat dan even over driefasig 16 A, oftewel 11 kW.
-
-Overschakelen mag tijdens het laden; de spec zegt daarover: *"If charging is already
-ongoing, a switch-over from 3 to 1 phase is done automatically by the charger."*
-
-**Niet elke Peblar kan fasen wisselen**, en de API negeert `Force1Phase` dan
-*stilzwijgend*. Dat is niet onschuldig: de energiemanager plant dan 1380–3680 W in
-terwijl er driefasig geladen wordt, dus drie keer zoveel. De leesnode controleert
-daarom na hoeveel fasen er werkelijk stroom voeren en waarschuwt als dat niet klopt.
-Komt die waarschuwing, bouw dan met `PEBLAR_EENFASIG=0`; de eenfasige modi worden dan
-niet meer aangeboden.
-
-## Wie stuurt er
-
-De voorbeeldflow laat de `/Mode` van de lader bepalen wie aan zet is, en de drie
-stuurders blijven van elkaar af. Twee bronnen die om de beurt iets anders schrijven
-leveren een paal op die blijft schakelen.
-
-| Mode in VRM | Stuurder | Lastverdeling | Fail-safe |
-| --- | --- | --- | --- |
-| 1 Automatisch | Dynamic ESS, via S2 | nee | nee |
-| 0 Handmatig | jij, via VRM | ja | ja |
-| 2 Geplanned laden | het tijdsblok in de flow | ja | ja |
-
-Dynamic ESS gaat bewust boven het eigen laadalgoritme én boven de vangnetten. Hij kent
-het hele huis, de prijzen en de thuisbatterij; deze flow kent alleen de paal. Knijpt de
-lastverdeling zijn setpoint af, dan rekent hij met vermogen dat hij nooit krijgt en
-loopt zijn planning scheef. In de andere twee modi is er niets dat meedenkt, en daar
-zijn die vangnetten juist wel op hun plaats.
-
-## Voorbeeld
-
-Import → Examples → node-red-contrib-peblar → **peblar-basis**: status elke 10 seconden,
-drie knoppen (max / 10 A / pauze) naar een schrijf-node in dry-run, plus een catch-node.
-
-## Testen
-
-```sh
-npm test
-```
-
-26 tests tegen een nep-Peblar op localhost; er is geen laadpaal nodig.
-
-## Bronnen
+## Sources
 
 - `peblar-openapi.yaml` v1.0 (Peblar — Prodrive Technologies), developer.peblar.com.
-- Geverifieerd tegen een 11 kW / 3-fase Peblar: het pad is `/evinterface` (niet
-  `/ev/interface`), de header is `Authorization: <token>` **zonder** `Bearer`, en de
-  spec toont `http://` — daarom staat TLS standaard uit.
+- Verified against an 11 kW / 3-phase Peblar: the path is `/evinterface` (not
+  `/ev/interface`), the header is `Authorization: <token>` **without** `Bearer`, and the
+  spec shows `http://` — which is why TLS is off by default.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

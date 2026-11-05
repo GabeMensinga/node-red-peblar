@@ -1,0 +1,33 @@
+{
+  "peblar-charger": {
+    "label": {
+      "name": "Naam",
+      "host": "Host",
+      "token": "Token",
+      "maxCurrent": "Max. stroom",
+      "timeout": "Time-out",
+      "useTls": "HTTPS gebruiken",
+      "verifyCertificate": "Certificaat controleren",
+      "test": "Verbinding testen"
+    },
+    "placeholder": {
+      "name": "Peblar",
+      "host": "192.168.1.50",
+      "token": "64 tekens, of ${PEBLAR_TOKEN}"
+    },
+    "unit": {
+      "maPerPhase": "mA per fase",
+      "ms": "ms"
+    },
+    "test": {
+      "busy": "bezig…",
+      "ok": "verbonden — API __api__, modus __mode__",
+      "failed": "mislukt: __error__",
+      "unreachable": "kon de testaanroep niet doen",
+      "notDeployed": "node nog niet uitgerold — klik eerst op Deploy"
+    },
+    "warn": {
+      "noToken": "geen API-token ingesteld — alleen /health werkt zonder token"
+    }
+  }
+}
