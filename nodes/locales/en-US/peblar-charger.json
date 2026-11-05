@@ -1,0 +1,33 @@
+{
+  "peblar-charger": {
+    "label": {
+      "name": "Name",
+      "host": "Host",
+      "token": "Token",
+      "maxCurrent": "Max. current",
+      "timeout": "Timeout",
+      "useTls": "Use HTTPS",
+      "verifyCertificate": "Verify certificate",
+      "test": "Test connection"
+    },
+    "placeholder": {
+      "name": "Peblar",
+      "host": "192.168.1.50",
+      "token": "64 characters, or ${PEBLAR_TOKEN}"
+    },
+    "unit": {
+      "maPerPhase": "mA per phase",
+      "ms": "ms"
+    },
+    "test": {
+      "busy": "testing…",
+      "ok": "connected — API __api__, mode __mode__",
+      "failed": "failed: __error__",
+      "unreachable": "could not run the test",
+      "notDeployed": "node not deployed yet — click Deploy first"
+    },
+    "warn": {
+      "noToken": "no API token set — only /health works without one"
+    }
+  }
+}

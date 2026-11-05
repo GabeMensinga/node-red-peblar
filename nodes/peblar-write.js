@@ -41,8 +41,17 @@ module.exports = function (RED) {
     })
 
     if (!charger) {
-      node.status({ fill: 'red', shape: 'ring', text: 'geen laadpaal gekozen' })
+      node.status({ fill: 'red', shape: 'ring', text: RED._('peblar-write.status.noCharger') })
       return
+    }
+
+    /**
+     * Zet een redencode uit `lib/guards.js` of uit deze node om in een zin in de taal
+     * van de gebruiker. De code zelf blijft in het verslag staan (`reasonCode`), zodat
+     * een flow erop kan beslissen zonder op vertaalde tekst te matchen.
+     */
+    function reasonText (code, params) {
+      return RED._('peblar-write.reason.' + code, params || {})
     }
 
     // --- Wat vraagt dit bericht? ------------------------------------------------
@@ -63,7 +72,7 @@ module.exports = function (RED) {
         if (word === 'max') return { currentMa: maxCurrentMa }
         const asNumber = Number(word)
         if (!Number.isNaN(asNumber) && word !== '') return { currentMa: toMilliAmps(asNumber) }
-        throw new TypeError('onbegrepen payload: ' + JSON.stringify(payload))
+        throw new TypeError(RED._('peblar-write.error.badPayload', { payload: JSON.stringify(payload) }))
       }
 
       if (typeof payload === 'boolean') {
@@ -79,12 +88,12 @@ module.exports = function (RED) {
         else if (payload.currentA !== undefined) request.currentMa = Number(payload.currentA) * 1000
         if (payload.force1Phase !== undefined) request.force1Phase = Boolean(payload.force1Phase)
         if (request.currentMa === undefined && request.force1Phase === undefined) {
-          throw new TypeError('payload bevat geen currentLimitMa, currentA, pause of force1Phase')
+          throw new TypeError(RED._('peblar-write.error.missingField'))
         }
         return request
       }
 
-      throw new TypeError('onbegrepen payload van het type ' + typeof payload)
+      throw new TypeError(RED._('peblar-write.error.badPayloadType', { type: typeof payload }))
     }
 
     function toMilliAmps (value) {
@@ -118,11 +127,13 @@ module.exports = function (RED) {
           targetMa: clamped.ma,
           previousMa,
           adjusted: clamped.adjusted,
-          adjustReason: clamped.reason,
+          adjustReasonCode: clamped.reasonCode,
+          adjustReason: clamped.reasonCode ? reasonText(clamped.reasonCode, clamped.reasonParams) : null,
           pause: isPause(clamped.ma),
           failSafe: Boolean(opts.failSafe),
           written: false,
           dryRun,
+          reasonCode: null,
           reason: null
         }
         if (opts.force1Phase !== undefined) {
@@ -135,20 +146,26 @@ module.exports = function (RED) {
         // blijft de paal op het oude aantal fasen staan terwijl de modus iets anders
         // zegt, en levert hij een heel ander vermogen dan de energiemanager verwacht.
         if (!wilFaseWissel && !needsWrite(clamped.ma, previousMa, writeThresholdMa)) {
-          report.reason = 'verschil met ' + previousMa + ' mA onder drempel van ' + writeThresholdMa + ' mA'
+          report.reasonCode = 'belowThreshold'
+          report.reason = reasonText('belowThreshold', { previousMa, thresholdMa: writeThresholdMa })
           return report
         }
 
         if (report.pause && !pauseLimiter.allows()) {
-          report.reason = 'pauzelimiet bereikt (' + pauseLimiter.maxPauses + ' per ' +
-            Math.round(pauseLimiter.windowMs / 60000) + ' min) — ruimte over ' + pauseLimiter.retryAfterS() + ' s'
+          report.reasonCode = 'pauseLimit'
+          report.reason = reasonText('pauseLimit', {
+            maxPauses: pauseLimiter.maxPauses,
+            windowMin: Math.round(pauseLimiter.windowMs / 60000),
+            retryAfterS: pauseLimiter.retryAfterS()
+          })
           report.retryAfterS = pauseLimiter.retryAfterS()
           return report
         }
 
         if (dryRun) {
-          report.reason = 'dry-run: zou ' + clamped.ma + ' mA schrijven (nu ' + previousMa + ' mA)' +
-            (wilFaseWissel ? ' en overschakelen naar ' + (opts.force1Phase ? 'een' : 'drie') + ' fase(n)' : '')
+          report.reasonCode = 'dryRun'
+          report.reason = reasonText('dryRun', { targetMa: clamped.ma, previousMa }) +
+            (wilFaseWissel ? reasonText(opts.force1Phase ? 'andPhase1' : 'andPhase3') : '')
           return report
         }
 
@@ -160,22 +177,25 @@ module.exports = function (RED) {
         return charger.client.patchEvInterface(velden).then(() => {
           charger.invalidateEvInterface()
           report.written = true
-          report.reason = 'geschreven'
+          report.reasonCode = 'written'
+          report.reason = reasonText('written')
           return report
         })
       })
     }
 
     function applyForce1Phase (enabled) {
-      const report = { force1Phase: enabled, written: false, dryRun, reason: null }
+      const report = { force1Phase: enabled, written: false, dryRun, reasonCode: null, reason: null }
       if (dryRun) {
-        report.reason = 'dry-run: zou Force1Phase=' + enabled + ' schrijven'
+        report.reasonCode = 'dryRunForce1Phase'
+        report.reason = reasonText('dryRunForce1Phase', { enabled })
         return Promise.resolve(report)
       }
       return charger.client.setForce1Phase(enabled).then(() => {
         charger.invalidateEvInterface()
         report.written = true
-        report.reason = 'geschreven'
+        report.reasonCode = 'written'
+        report.reason = reasonText('written')
         return report
       })
     }
@@ -183,7 +203,10 @@ module.exports = function (RED) {
     // --- Fail-safe --------------------------------------------------------------
 
     function runFailSafe () {
-      node.warn('fail-safe: ' + (failSafe.timeoutMs / 1000) + ' s geen setpoint ontvangen — terug naar ' + failSafeMa + ' mA')
+      node.warn(RED._('peblar-write.warn.failSafe', {
+        seconds: failSafe.timeoutMs / 1000,
+        fallbackMa: failSafeMa
+      }))
       applyCurrent(failSafeMa, { failSafe: true })
         .then(report => {
           showStatus(report)
@@ -194,7 +217,7 @@ module.exports = function (RED) {
             setTimeout(runFailSafe, (report.retryAfterS + 1) * 1000).unref()
           }
         })
-        .catch(err => node.error('fail-safe mislukt: ' + err.message))
+        .catch(err => node.error(RED._('peblar-write.error.failSafe', { message: err.message })))
     }
 
     // --- Node-plumbing ----------------------------------------------------------
@@ -204,12 +227,15 @@ module.exports = function (RED) {
         node.status({ fill: report.written ? 'green' : 'grey', shape: 'dot', text: 'Force1Phase=' + report.force1Phase })
         return
       }
-      const prefix = report.failSafe ? 'fail-safe ' : ''
-      const fasen = report.force1Phase === undefined ? '' : (report.force1Phase ? ' · 1 fase' : ' · 3 fasen')
+      const prefix = report.failSafe ? RED._('peblar-write.status.failSafePrefix') : ''
+      const fasen = report.force1Phase === undefined
+        ? ''
+        : RED._(report.force1Phase ? 'peblar-write.status.phase1' : 'peblar-write.status.phase3')
       if (report.written) {
         node.status({ fill: 'green', shape: 'dot', text: prefix + report.targetMa + ' mA' + fasen })
       } else {
-        node.status({ fill: dryRun ? 'blue' : 'grey', shape: 'ring', text: prefix + (dryRun ? 'dry-run ' : '') + report.targetMa + ' mA' + fasen })
+        const dry = dryRun ? RED._('peblar-write.status.dryRunPrefix') : ''
+        node.status({ fill: dryRun ? 'blue' : 'grey', shape: 'ring', text: prefix + dry + report.targetMa + ' mA' + fasen })
       }
     }
 
@@ -218,7 +244,7 @@ module.exports = function (RED) {
       try {
         request = parseRequest(msg)
       } catch (err) {
-        node.status({ fill: 'red', shape: 'ring', text: 'payload' })
+        node.status({ fill: 'red', shape: 'ring', text: RED._('peblar-write.status.badPayload') })
         if (done) done(err)
         else node.error(err, msg)
         return
@@ -254,7 +280,7 @@ module.exports = function (RED) {
           if (done) done()
         })
         .catch(err => {
-          node.status({ fill: 'red', shape: 'ring', text: err.kind || 'fout' })
+          node.status({ fill: 'red', shape: 'ring', text: err.kind || RED._('peblar-write.status.error') })
           if (done) done(err)
           else node.error(err, msg)
         })
@@ -264,7 +290,11 @@ module.exports = function (RED) {
       failSafe.cancel()
     })
 
-    node.status({ fill: dryRun ? 'blue' : 'grey', shape: 'ring', text: dryRun ? 'dry-run' : 'gereed' })
+    node.status({
+      fill: dryRun ? 'blue' : 'grey',
+      shape: 'ring',
+      text: RED._(dryRun ? 'peblar-write.status.dryRun' : 'peblar-write.status.ready')
+    })
   }
 
   RED.nodes.registerType('peblar-write', PeblarWriteNode)

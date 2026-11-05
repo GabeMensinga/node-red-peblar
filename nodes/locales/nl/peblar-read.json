@@ -1,0 +1,37 @@
+{
+  "peblar-read": {
+    "palette": "peblar lezen",
+    "label": {
+      "name": "Naam",
+      "charger": "Laadpaal",
+      "read": "Lezen",
+      "every": "Elke"
+    },
+    "placeholder": {
+      "name": "status lezen"
+    },
+    "resource": {
+      "state": "status (evinterface + meter, genormaliseerd)",
+      "evinterface": "evinterface (ruw)",
+      "meter": "meter (ruw)",
+      "system": "system (ruw)",
+      "health": "health (zonder token)"
+    },
+    "unit": {
+      "seconds": "seconden"
+    },
+    "hint": {
+      "onMessageOnly": "(0 = alleen op een bericht)"
+    },
+    "status": {
+      "noCharger": "geen laadpaal gekozen",
+      "read": "gelezen",
+      "pausedConnected": "aangesloten, gepauzeerd",
+      "noVehicle": "geen auto",
+      "error": "fout"
+    },
+    "warn": {
+      "unknownValue": "onbekende __field__ van de paal: __value__ — doorgegeven, niet als fout behandeld"
+    }
+  }
+}

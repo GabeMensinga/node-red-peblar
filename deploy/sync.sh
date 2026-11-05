@@ -38,6 +38,10 @@ echo "- tests draaien"
 # installatie, en daar is dry-run juist fout - dan lijkt na een import alles stuk.
 # Vandaar: voor het kopieren opnieuw bouwen met schrijven aan.
 echo "- voorbeeldflow bouwen met schrijven aan"
+if [ -z "$PEBLAR_HOST" ]; then
+  echo "  let op: PEBLAR_HOST niet gezet, de flow krijgt het voorbeeldadres"
+  echo "  (bestaande laadpaal-configs op het toestel blijven ongemoeid)"
+fi
 ( cd "$HERE" && PEBLAR_DRYRUN=0 python3 flow/build.py >/dev/null ) \
   || { echo "  bouwen mislukt, niets gekopieerd"; exit 1; }
 
