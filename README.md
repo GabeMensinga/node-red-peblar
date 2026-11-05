@@ -10,6 +10,15 @@ needing npm on Venus OS.
 
 *[Nederlandse versie van deze pagina](README.nl.md).*
 
+## Requirements
+
+| | |
+| --- | --- |
+| Node-RED | 3.0 or newer |
+| Node.js | 18 or newer |
+| Peblar | firmware 1.6 or newer, with the local REST API enabled |
+| Venus OS | only if you run this on a Victron GX and want VRM's Vehicle Integration to read the car's state of charge: **3.90-beta10 or newer**. The documented 3.70 applies to Victron's own EV Charging Station; a charger registered by this flow counts as third-party. |
+
 ## Nodes
 
 | Node | What it does |
@@ -24,7 +33,7 @@ needing npm on Venus OS.
 2. Set it to **ReadWrite** (otherwise every write returns 403).
 3. Copy the **64-character token**.
 
-Firmware 1.6 or newer. The API lives at `http://<ip>/api/wlac/v1/`.
+The API lives at `http://<ip>/api/wlac/v1/`.
 
 ## Install
 
@@ -131,14 +140,9 @@ separate route:
 
 - **Victron's Vehicle Integration in VRM** — *Preferences → Integrations → Vehicles*.
   It reads the state of charge from the car: Tesla and Volvo directly, every other brand
-  through [Enode](https://enode.com). It is paid per VRM site, and which Venus OS
-  version you need depends on the charger: **3.70** or newer with Victron's own EV
-  Charging Station, but **3.90-beta10** or newer for any other charger — and a charger
-  registered by this flow is one of those. Check it against Victron's documentation
+  through [Enode](https://enode.com). Paid per VRM site, and it needs a recent Venus
+  OS — see [Requirements](#requirements). Check it against Victron's documentation
   before counting on it.
-- **[Enode](https://enode.com) directly**, if you are not on VRM or you want the state
-  of charge inside the flow rather than in VRM. One integration, many brands, a
-  subscription, and a third party holding the keys to your car.
 - **The manufacturer's own API**, where one exists (BMW/MINI CarData, Tesla, and
   others). More work per brand, nobody in between and no per-site fee.
 - **By hand.** A departure time and a target you enter yourself, with the flow doing
