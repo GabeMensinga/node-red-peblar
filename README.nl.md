@@ -108,6 +108,34 @@ ongoing, a switch-over from 3 to 1 phase is done automatically by the charger."*
 terwijl er driefasig geladen wordt, dus drie keer zoveel. Kijk in
 `payload.currentPhasesMa` van de lees-node hoeveel fasen er werkelijk stroom voeren.
 
+## Wat de paal niet kan weten: de accustand van de auto
+
+Een laadpaal leert niets over de accu aan de andere kant van de kabel — de
+laadstandaard draagt die informatie niet. Deze nodes dus ook niet: `peblar lezen`
+meldt wat de *paal* ziet (vermogen, stroom per fase, sessie-energie, of er een auto
+hangt en of die stroom trekt) en niets over de auto zelf.
+
+Dat is geen probleem zolang een energiemanager alleen hoeft te **reageren**. Dynamic
+ESS kan deze paal nu al op en neer sturen, want de flow meldt hem via S2 als
+aanstuurbare belasting aan, en dat alleen verschuift het laden al naar goedkope uren en
+zonne-overschot.
+
+Het is niet meer genoeg zodra hij moet **plannen**. "Om 07:00 op 80%, in de goedkoopste
+uren" vraagt drie dingen die dit pakket niet kan leveren: de huidige accustand, het
+doel, en een tijdstip. Die moeten uit de auto komen, langs een eigen weg:
+
+- **Een auto-API-verzamelaar** zoals [Enode](https://enode.com) — de route die ook de
+  EV-koppeling van Victron in VRM gebruikt. Eén koppeling voor veel merken, met een
+  abonnement en een derde partij die de sleutels van je auto in handen heeft.
+- **De API van de fabrikant zelf**, waar die er is (BMW/MINI CarData, Tesla, en
+  andere). Meer werk per merk, niemand ertussen.
+- **Met de hand.** Een vertrektijd en een doel die je zelf invult, en de flow doet de
+  rest. Dat is ongeveer wat het blok Gepland laden in `peblar-vrm-dess` doet: het kan
+  de accu niet zien, dus vertel je het tijdsblok.
+
+Zonder een van deze drie is dit *"een aanstuurbare laadpaal voor Dynamic ESS"*, niet
+*"gepland laden"*.
+
 ## Op een Victron Cerbo GX (Venus OS)
 
 Node-RED op Venus OS leest nodes uit `/data/home/nodered/.node-red`, en op recente
