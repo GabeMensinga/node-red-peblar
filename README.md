@@ -129,14 +129,18 @@ the cheapest hours" needs three things this package cannot supply: the current s
 charge, the target, and a deadline. Those have to come from the vehicle, over a
 separate route:
 
-- **A vehicle API service** such as [Enode](https://enode.com), which brokers many
-  brands through one integration. A subscription, and a third party holding the keys to
-  your car.
+- **Victron's Vehicle Integration in VRM** — *Preferences → Integrations → Vehicles*.
+  It reads the state of charge from the car: Tesla and Volvo directly, every other brand
+  through [Enode](https://enode.com). It is paid per VRM site, and which Venus OS
+  version you need depends on the charger: **3.70** or newer with Victron's own EV
+  Charging Station, but **3.90-beta10** or newer for any other charger — and a charger
+  registered by this flow is one of those. Check it against Victron's documentation
+  before counting on it.
+- **[Enode](https://enode.com) directly**, if you are not on VRM or you want the state
+  of charge inside the flow rather than in VRM. One integration, many brands, a
+  subscription, and a third party holding the keys to your car.
 - **The manufacturer's own API**, where one exists (BMW/MINI CarData, Tesla, and
-  others). More work per brand, nobody in between.
-- **Victron's own EV link in VRM**, which reads state of charge from the car. It has
-  been in beta; check whether it covers your vehicle, and whether it already feeds
-  Dynamic ESS, before building anything yourself.
+  others). More work per brand, nobody in between and no per-site fee.
 - **By hand.** A departure time and a target you enter yourself, with the flow doing
   the rest. That is roughly what the scheduled-charging block in `peblar-vrm-dess`
   does: it cannot see the battery, so you tell it the window instead.
