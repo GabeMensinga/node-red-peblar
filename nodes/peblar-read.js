@@ -1,7 +1,7 @@
 'use strict'
 
 const {
-  unknownFieldWarning,
+  unknownFieldReport,
   KNOWN_CP_STATES,
   KNOWN_CHARGE_CURRENT_LIMIT_SOURCES
 } = require('../lib/peblar-client')
@@ -29,13 +29,13 @@ module.exports = function (RED) {
     let timer = null
 
     if (!charger) {
-      node.status({ fill: 'red', shape: 'ring', text: 'geen laadpaal gekozen' })
+      node.status({ fill: 'red', shape: 'ring', text: RED._('peblar-read.status.noCharger') })
       return
     }
 
     function showState (payload) {
       if (resource !== 'state') {
-        node.status({ fill: 'green', shape: 'dot', text: 'gelezen' })
+        node.status({ fill: 'green', shape: 'dot', text: RED._('peblar-read.status.read') })
         return
       }
       if (payload.fault) {
@@ -49,16 +49,16 @@ module.exports = function (RED) {
       node.status({
         fill: payload.connected ? 'yellow' : 'grey',
         shape: 'dot',
-        text: payload.connected ? 'aangesloten, gepauzeerd' : 'geen auto'
+        text: RED._(payload.connected ? 'peblar-read.status.pausedConnected' : 'peblar-read.status.noVehicle')
       })
     }
 
     function warnOnUnknownValues (payload) {
-      const warnings = [
-        unknownFieldWarning(payload.cpState, KNOWN_CP_STATES, 'CpState'),
-        unknownFieldWarning(payload.currentLimitSource, KNOWN_CHARGE_CURRENT_LIMIT_SOURCES, 'ChargeCurrentLimitSource')
+      const reports = [
+        unknownFieldReport(payload.cpState, KNOWN_CP_STATES, 'CpState'),
+        unknownFieldReport(payload.currentLimitSource, KNOWN_CHARGE_CURRENT_LIMIT_SOURCES, 'ChargeCurrentLimitSource')
       ]
-      warnings.filter(Boolean).forEach(text => node.warn(text))
+      reports.filter(Boolean).forEach(report => node.warn(RED._('peblar-read.warn.unknownValue', report)))
     }
 
     function read (msg, send, done) {
@@ -71,7 +71,7 @@ module.exports = function (RED) {
           if (done) done()
         })
         .catch(err => {
-          node.status({ fill: 'red', shape: 'ring', text: err.kind || 'fout' })
+          node.status({ fill: 'red', shape: 'ring', text: err.kind || RED._('peblar-read.status.error') })
           if (done) done(err)
           else node.error(err, msg)
         })

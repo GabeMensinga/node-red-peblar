@@ -1,16 +1,32 @@
 {
   "name": "node-red-contrib-peblar",
-  "version": "0.1.0",
-  "description": "Node-RED-nodes voor de lokale REST API van een Peblar-laadpaal: lezen en schrijven, met de veiligheidsgrenzen uit de Peblar-spec.",
+  "version": "0.2.0",
+  "description": "Node-RED nodes for the local REST API of a Peblar EV charger: read its state, set the charge current, with the safety limits from the Peblar spec in between.",
   "keywords": [
     "node-red",
     "peblar",
     "ev",
+    "evse",
+    "ev-charger",
     "charger",
-    "laadpaal",
-    "victron"
+    "charging",
+    "victron",
+    "cerbo",
+    "venus-os",
+    "dynamic-ess",
+    "s2",
+    "laadpaal"
   ],
   "license": "MIT",
+  "author": "Gabe Mensinga",
+  "homepage": "https://github.com/GabeMensinga/node-red-peblar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GabeMensinga/node-red-peblar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/GabeMensinga/node-red-peblar/issues"
+  },
   "engines": {
     "node": ">=18"
   },
@@ -31,9 +47,9 @@
   "files": [
     "lib/",
     "nodes/",
-    "examples/",
-    "bin/",
+    "examples/peblar-basic.json",
     "README.md",
-    "deploy/"
+    "README.nl.md",
+    "LICENSE"
   ]
 }

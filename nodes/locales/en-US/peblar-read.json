@@ -1,0 +1,37 @@
+{
+  "peblar-read": {
+    "palette": "peblar read",
+    "label": {
+      "name": "Name",
+      "charger": "Charger",
+      "read": "Read",
+      "every": "Every"
+    },
+    "placeholder": {
+      "name": "read state"
+    },
+    "resource": {
+      "state": "state (evinterface + meter, normalised)",
+      "evinterface": "evinterface (raw)",
+      "meter": "meter (raw)",
+      "system": "system (raw)",
+      "health": "health (no token needed)"
+    },
+    "unit": {
+      "seconds": "seconds"
+    },
+    "hint": {
+      "onMessageOnly": "(0 = only on a message)"
+    },
+    "status": {
+      "noCharger": "no charger selected",
+      "read": "read",
+      "pausedConnected": "connected, paused",
+      "noVehicle": "no vehicle",
+      "error": "error"
+    },
+    "warn": {
+      "unknownValue": "unknown __field__ from the charger: __value__ — passed through, not treated as an error"
+    }
+  }
+}

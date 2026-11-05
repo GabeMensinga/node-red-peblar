@@ -1,0 +1,32 @@
+<script type="text/html" data-help-name="peblar-read">
+  <p>Leest de Peblar-laadpaal: op elk binnenkomend bericht, en als je een interval
+  instelt ook uit zichzelf.</p>
+
+  <h3>Uitvoer bij <code>status</code></h3>
+  <dl class="message-properties">
+    <dt>payload.cpState <span class="property-type">string</span></dt>
+    <dd><code>State A</code> t/m <code>State F</code>. Open lijst: een onbekende waarde
+      is geen fout, hij wordt doorgegeven met een waarschuwing.</dd>
+    <dt>payload.connected / charging / fault <span class="property-type">boolean</span></dt>
+    <dd>Afgeleid van <code>cpState</code>: auto aan de kabel, laadt echt, of storing.</dd>
+    <dt>payload.currentLimitMa <span class="property-type">number</span></dt>
+    <dd>De limiet die via déze API is gezet, in mA per fase.</dd>
+    <dt>payload.currentLimitActualMa <span class="property-type">number</span></dt>
+    <dd>Wat er werkelijk naar de auto gaat: de laagste van álle begrenzers.</dd>
+    <dt>payload.currentLimitSource <span class="property-type">string</span></dt>
+    <dd>Welke begrenzer dat is. <code>Local REST API</code> betekent dat wij het zijn;
+      <code>payload.limitedByUs</code> zegt hetzelfde als boolean.</dd>
+    <dt>payload.powerW, powerPhasesW, currentPhasesMa, voltagePhasesV</dt>
+    <dd>Uit de ingebouwde meter. Fase 2 en 3 zijn <code>null</code> bij een
+      eenfase-aansluiting.</dd>
+    <dt>payload.energySessionWh / energyTotalWh <span class="property-type">number</span></dt>
+    <dd>Deze sessie en de meterstand.</dd>
+    <dt>payload.raw <span class="property-type">object</span></dt>
+    <dd>De onbewerkte responses, voor als je een veld nodig hebt dat hier niet staat.</dd>
+  </dl>
+
+  <h3>Let op</h3>
+  <p>Elke <code>status</code>-lezing kost twee verzoeken (evinterface + meter). De paal
+  staat 5 verzoeken per seconde toe, gedeeld met alles wat er verder mee praat; een
+  interval van een paar seconden is ruim voldoende.</p>
+</script>

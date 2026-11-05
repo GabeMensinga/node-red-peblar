@@ -12,6 +12,10 @@ const r = msg.payload || {}
 
 const uitgevoerd = Boolean(r.written)
 const reden = r.reason || ''
+// `reason` is leesbare tekst en volgt de taal van Node-RED; `reasonCode` is de vaste
+// aanduiding. Beslissen doen we op de code, zodat dit niet omvalt als de node in een
+// andere taal draait.
+const redenCode = r.reasonCode || ''
 
 node.status({
   fill: uitgevoerd ? 'green' : (r.dryRun ? 'blue' : 'yellow'),
@@ -28,7 +32,7 @@ node.status({
 // de paal al op die waarde stond telt wel: de modus is dan immers actief.
 let bevestiging = null
 const openstaand = flow.get('s2Openstaand')
-if (msg.topic === 'dess' && openstaand && !r.dryRun && (uitgevoerd || /drempel/.test(reden))) {
+if (msg.topic === 'dess' && openstaand && !r.dryRun && (uitgevoerd || redenCode === 'belowThreshold')) {
   bevestiging = {
     topic: 'ModeConfirmation',
     cemId: openstaand.cemId,
@@ -51,6 +55,7 @@ return [{
     doelMa: r.targetMa,
     vorigeMa: r.previousMa,
     pauze: Boolean(r.pause),
-    reden
+    reden,
+    redenCode
   }
 }, bevestiging]
