@@ -126,10 +126,11 @@ doel, en een tijdstip. Die moeten uit de auto komen, langs een eigen weg:
 
 - **De Vehicle Integration van Victron in VRM** — *Preferences → Integrations →
   Vehicles*. Die leest de accustand uit de auto: Tesla en Volvo rechtstreeks, elk ander
-  merk via [Enode](https://enode.com). Betaald per VRM-site, met eigen voorwaarden
-  (Venus OS 3.70 of nieuwer, en een Victron EV Charging Station in het systeem — waar de
-  *virtuele* lader die deze flow aanmeldt misschien wel en misschien niet voor telt).
-  Leg het naast de documentatie van Victron voordat je erop rekent.
+  merk via [Enode](https://enode.com). Betaald per VRM-site, en welke Venus OS-versie
+  je nodig hebt hangt af van de lader: **3.70** of nieuwer met de eigen EV Charging
+  Station van Victron, maar **3.90-beta10** of nieuwer voor elke andere lader — en een
+  lader die deze flow aanmeldt is er zo een. Leg het naast de documentatie van Victron
+  voordat je erop rekent.
 - **[Enode](https://enode.com) rechtstreeks**, als je niet op VRM zit of de accustand
   liever in de flow hebt dan in VRM. Eén koppeling voor veel merken, met een abonnement
   en een derde partij die de sleutels van je auto in handen heeft.
