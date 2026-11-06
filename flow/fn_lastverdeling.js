@@ -9,9 +9,10 @@
 // stroom niet door de hoofdzekering en hoeft de auto niet terug. Een regelaar op
 // netstroom klopt daardoor altijd, ongeacht wat de rest van de installatie doet.
 //
-// Dit geldt voor handbediening en gepland laden. In Automatisch gaat Dynamic ESS
-// voor en klemt de begrenzer niet; wij blijven hier wel rekenen, zodat je op de
-// status kunt zien hoeveel ruimte er is.
+// Dit geldt in ELKE modus, ook in Automatisch. Dynamic ESS bepaalt daar wel hoeveel
+// er geladen wordt, maar niet of dat door de hoofdzekering past: zijn GridImportLimit
+// is invoer voor de planning en geen live regeling. Wat hier uit komt is daarom een
+// bovengrens waar ook de energiemanager zich aan houdt.
 //
 // Invoer: de drie fasestromen van de netmeter, elk met de naam van zijn node als
 // topic ("Net L1 (A)" enzovoort). Uitvoer: een seintje aan de begrenzer zodra de

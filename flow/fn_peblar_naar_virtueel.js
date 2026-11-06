@@ -111,17 +111,28 @@ const MODE_LADEN = '__MODE_LADEN__'
 // dus nemen we die van de laatste bevestigde instructie. Noemden we hier altijd de
 // regelbare, dan zou Dynamic ESS na een instructie voor de vaste modus een verschil
 // blijven zien en instructies blijven herhalen.
+//
+// De factor hoort er net zo goed bij: zonder vult de s2-ombc-node hem met 1, en dan
+// melden we vol vermogen terwijl de begrenzer misschien net heeft afgeknepen voor de
+// hoofdzekering. Beide waarden komen uit de bevestigingsnode, die ze na elke
+// schrijfactie bijwerkt.
 const laadModus = flow.get('s2LaadModus') || MODE_LADEN
-const huidigeModus = s.currentLimitMa > 0 ? laadModus : MODE_STANDBY
+const laadFactor = Number(flow.get('s2LaadFactor'))
+const laadt = s.currentLimitMa > 0
+const huidigeModus = laadt ? laadModus : MODE_STANDBY
+const huidigeFactor = laadt && Number.isFinite(laadFactor) ? laadFactor : 1
 const cemId = flow.get('cemId')
 let bevestiging = null
 
-if (cemId && flow.get('gemeldeModus') !== huidigeModus) {
+// Melden bij elke wisseling van modus OF factor: knijpt de begrenzer binnen dezelfde
+// modus af, dan verandert alleen de factor, en juist dat moet de CEM weten.
+if (cemId && (flow.get('gemeldeModus') !== huidigeModus || flow.get('gemeldeFactor') !== huidigeFactor)) {
   flow.set('gemeldeModus', huidigeModus)
+  flow.set('gemeldeFactor', huidigeFactor)
   bevestiging = {
     topic: 'ModeConfirmation',
     cemId,
-    payload: { confirmedOperationModeId: huidigeModus }
+    payload: { id: huidigeModus, factor: huidigeFactor }
   }
 }
 

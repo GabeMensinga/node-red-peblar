@@ -24,7 +24,7 @@ MAX_STROOM_MA = 16000          # 11 kW Peblar: 16 A per fase
 EVCS_INSTANCE = 100            # device-instance van de virtuele lader (zie VRM-modus lezen)
 MIN_STROOM_A = 6               # ondergrens van de laadstandaard
 FASES = 3
-FASESPANNING_V = 230           # moet overeenkomen met fn_modus_naar_peblar.js
+FASESPANNING_V = 230           # wordt in de functienodes ingevuld als __FASESPANNING_V__
 VENSTER_BESTAND = "/data/peblar-state/venster.json"  # map wordt door deploy/sync.sh gemaakt
 
 # De schrijf-node staat standaard in dry-run: wie dit voorbeeld voor het eerst
@@ -68,6 +68,13 @@ def fn(naam: str) -> str:
         "__MODE_LADEN_MAX__": MODE_LADEN_MAX,
         "__MODE_LADEN_1F__": MODE_LADEN_1F,
         "__MODE_LADEN_1F_MAX__": MODE_LADEN_1F_MAX,
+        # Ook de getallen waarmee de vermogensbereiken gerekend zijn. Een functienode
+        # die de factor binnen een bereik terugrekent MOET met dezelfde grenzen werken
+        # als de systeembeschrijving, anders meldt hij de CEM een factor die niet klopt.
+        "__MIN_A__": str(MIN_STROOM_A),
+        "__MAX_A__": str(MAX_STROOM_MA // 1000),
+        "__FASESPANNING_V__": str(FASESPANNING_V),
+        "__FASES__": str(FASES),
     }.items(), key=lambda kv: -len(kv[0])):
         tekst = tekst.replace(sleutel, waarde)
     return tekst
