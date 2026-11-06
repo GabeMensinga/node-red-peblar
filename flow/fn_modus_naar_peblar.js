@@ -8,11 +8,12 @@
 // Een EV kan niet onder 6 A per fase laden; alles daaronder is pauzeren, en dat
 // doet de modus Standby.
 
-const FASESPANNING_V = 230 // aanname; de Peblar meet de echte spanning, maar het
-// bereik in de OMBC-beschrijving is hiermee gerekend en moet er consistent mee zijn.
+const FASESPANNING_V = __FASESPANNING_V__ // aanname; de Peblar meet de echte spanning,
+// maar het bereik in de OMBC-beschrijving is hiermee gerekend en moet er consistent mee
+// zijn. build.py vult dit en de twee grenzen hieronder in vanuit dezelfde bron.
 
-const MIN_A = 6
-const MAX_A = 16
+const MIN_A = __MIN_A__
+const MAX_A = __MAX_A__
 
 // De modus-id's uit onze eigen systeembeschrijving. Hierop matchen in plaats van op
 // het label: een OMBCInstruction draagt een operation_mode_id en een factor, en het
@@ -43,15 +44,30 @@ MODI[MODE_LADEN_1F_MAX] = { fasen: 1, vast: true }
 // Een ModeRequest is de vraag "in welke modus sta je nu?". Daar antwoorden we direct
 // op, met de modus die de paal feitelijk draait. Wachten tot er iets verandert werkt
 // niet: bij een herverbinding verandert er niets, en dan blijft de CEM wachten.
-if (msg.topic === 'ModeRequest') {
+// Welke modus draait de paal nu, en op welke factor? De bevestigingsnode rekent dat uit
+// na elke schrijfactie en legt het in de flow-context. Hier alleen oplezen: zouden we het
+// opnieuw afleiden, dan geven twee nodes vroeg of laat een verschillend antwoord op
+// dezelfde vraag van de CEM.
+function huidigeMelding () {
   const limietMa = flow.get('peblarLimietMa')
-  const modus = typeof limietMa === 'number' && limietMa > 0 ? MODE_LADEN : MODE_STANDBY
-  node.status({ fill: 'blue', shape: 'dot', text: 'gevraagd -> ' + (modus === MODE_LADEN ? 'Laden' : 'Standby/off') })
-  return [null, {
-    topic: 'ModeConfirmation',
-    cemId: msg.cemId,
-    payload: { confirmedOperationModeId: modus }
-  }]
+  const laadt = typeof limietMa === 'number' && limietMa > 0
+  const laatsteFactor = Number(flow.get('s2LaadFactor'))
+  return {
+    id: laadt ? (flow.get('s2LaadModus') || MODE_LADEN) : MODE_STANDBY,
+    factor: laadt && Number.isFinite(laatsteFactor) ? laatsteFactor : 1
+  }
+}
+
+if (msg.topic === 'ModeRequest') {
+  const melding = huidigeMelding()
+  node.status({
+    fill: 'blue',
+    shape: 'dot',
+    text: 'gevraagd -> ' + (melding.id === MODE_STANDBY
+      ? 'Standby/off'
+      : 'Laden, factor ' + melding.factor)
+  })
+  return [null, { topic: 'ModeConfirmation', cemId: msg.cemId, payload: melding }]
 }
 
 if (msg.topic && msg.topic !== 'ModeInstruction') {
@@ -72,19 +88,15 @@ const modeRuw = flow.get('evMode')
 const mode = modeRuw === undefined || modeRuw === null ? null : Number(modeRuw)
 
 if (mode !== MODE_AUTO) {
-  const limietMa = flow.get('peblarLimietMa')
-  const feitelijk = typeof limietMa === 'number' && limietMa > 0 ? MODE_LADEN : MODE_STANDBY
   node.status({
     fill: 'grey',
     shape: 'ring',
     text: mode === null ? 'wacht op de modus van de lader'
       : (mode === 2 ? 'Geplanned laden: tijdsblok stuurt' : 'Handmatig: jij stuurt')
   })
-  return [null, msg.cemId ? {
-    topic: 'ModeConfirmation',
-    cemId: msg.cemId,
-    payload: { confirmedOperationModeId: feitelijk }
-  } : null]
+  return [null, msg.cemId
+    ? { topic: 'ModeConfirmation', cemId: msg.cemId, payload: huidigeMelding() }
+    : null]
 }
 
 const p = msg.payload || {}
