@@ -2,10 +2,12 @@
 
 // Gedragstests voor flow/fn_begrenzer.js.
 //
-// Deze node is het laatste wat tussen een energiemanager en de hoofdzekering staat, en
-// hij draait als function-node op het toestel: een fout hierin merk je pas aan een
-// doorgeslagen zekering. Daarom draaien we de code hier echt, met een nagebootste
+// Deze node is het laatste wat tussen een stuurder en de paal staat, en hij draait als
+// function-node op het toestel. Daarom draaien we de code hier echt, met een nagebootste
 // Node-RED-omgeving, in plaats van hem alleen op syntaxis te controleren.
+//
+// De hoofdzekering komt hier NIET meer in voor: die bewaakt de Peblar zelf met zijn
+// lastverdeling op de P1-meter. Wat deze node nog begrenst is het bereik van de paal.
 
 const test = require('node:test')
 const assert = require('node:assert')
@@ -36,88 +38,82 @@ function omgeving (flowWaarden) {
 const AUTO = 1
 const HANDMATIG = 0
 
-test('in Automatisch wordt een te hoge vraag van de energiemanager geklemd', () => {
-  const o = omgeving({ evMode: AUTO, lastMaxA: 11 })
+test('de vraag van de energiemanager gaat ongewijzigd door', () => {
+  const o = omgeving({ evMode: AUTO })
   const uit = begrenzer({ topic: 'dess', payload: { currentA: 16 } }, o.node, o.flow, o.context)
-  assert.deepStrictEqual(uit, { topic: 'dess', payload: { currentA: 11 } })
-  assert.match(o.waarschuwingen.join(' '), /hoofdzekering gaat voor/)
-})
-
-test('in Automatisch blijft een vraag binnen de ruimte ongemoeid', () => {
-  const o = omgeving({ evMode: AUTO, lastMaxA: 16 })
-  const uit = begrenzer({ topic: 'dess', payload: { currentA: 10 } }, o.node, o.flow, o.context)
-  assert.deepStrictEqual(uit, { topic: 'dess', payload: { currentA: 10 } })
+  assert.deepStrictEqual(uit, { topic: 'dess', payload: { currentA: 16 } })
   assert.deepStrictEqual(o.waarschuwingen, [])
 })
 
-test('zonder netmeting klemmen we niet, ook niet in Automatisch', () => {
-  const o = omgeving({ evMode: AUTO })
+test('de paal regelt de hoofdzekering zelf: deze node klemt daar niet meer op', () => {
+  // Regressietest. Blijft er ergens een lastMaxA uit een oude deploy in de flowcontext
+  // staan, dan mag die de laadstroom niet alsnog terugnemen - dan zouden de Peblar en
+  // deze node allebei op dezelfde grootheid regelen.
+  const o = omgeving({ evMode: AUTO, lastMaxA: 8 })
   const uit = begrenzer({ topic: 'dess', payload: { currentA: 16 } }, o.node, o.flow, o.context)
   assert.deepStrictEqual(uit, { topic: 'dess', payload: { currentA: 16 } })
 })
 
-test('een seintje van de lastverdeling stelt de lopende vraag in Automatisch bij', () => {
-  // Dit was de bug: in Automatisch liep dit seintje dood, dus een krimpende zekering
-  // haalde de lopende laadvraag nooit opnieuw door de begrenzer.
-  const o = omgeving({ evMode: AUTO, lastMaxA: 16 })
-  begrenzer({ topic: 'dess', payload: { currentA: 16 } }, o.node, o.flow, o.context)
-
-  o.flowOpslag.set('lastMaxA', 8)
-  const uit = begrenzer({ topic: 'lastverdeling', payload: { maxA: 8 } }, o.node, o.flow, o.context)
-  assert.deepStrictEqual(uit, { topic: 'dess', payload: { currentA: 8 } })
+test('boven het bereik van de paal klemmen we op de bovengrens', () => {
+  const o = omgeving({ evMode: HANDMATIG })
+  const uit = begrenzer({ topic: 'handmatig', payload: { currentA: 32 } }, o.node, o.flow, o.context)
+  assert.deepStrictEqual(uit, { topic: 'handmatig', payload: { currentA: 16 } })
 })
 
-test('geen ruimte betekent pauzeren, niet onder de laadondergrens kruipen', () => {
-  const o = omgeving({ evMode: AUTO, lastMaxA: 3 })
-  const uit = begrenzer({ topic: 'dess', payload: { currentA: 16 } }, o.node, o.flow, o.context)
+test('onder de laadondergrens pauzeren we, in plaats van eronder te kruipen', () => {
+  const o = omgeving({ evMode: AUTO })
+  const uit = begrenzer({ topic: 'dess', payload: { currentA: 3 } }, o.node, o.flow, o.context)
   assert.deepStrictEqual(uit, { topic: 'dess', payload: { pause: true } })
 })
 
-test('een hartslag in Automatisch meldt de stand van de paal en klemt niet', () => {
-  const o = omgeving({ evMode: AUTO, lastMaxA: 8, peblarLimietMa: 16000 })
+test('een pauze blijft een pauze', () => {
+  const o = omgeving({ evMode: AUTO })
+  const uit = begrenzer({ topic: 'dess', payload: { pause: true } }, o.node, o.flow, o.context)
+  assert.deepStrictEqual(uit, { topic: 'dess', payload: { pause: true } })
+})
+
+test('een hartslag in Automatisch meldt de stand van de paal', () => {
+  const o = omgeving({ evMode: AUTO, peblarLimietMa: 16000 })
   // Eerst een laadvraag: zonder dat valt de hartslag terecht stil, want er is niets
-  // om bij te stellen en de fail-safe hoort dan ook niet gerustgesteld te worden.
+  // om door te geven en de fail-safe hoort dan ook niet gerustgesteld te worden.
   begrenzer({ topic: 'dess', payload: { currentA: 8 } }, o.node, o.flow, o.context)
 
   const uit = begrenzer({ topic: 'hartslag', payload: {} }, o.node, o.flow, o.context)
   assert.deepStrictEqual(uit, { topic: 'dess', payload: { currentMa: 16000 } })
 })
 
+test('een hartslag in Handmatig geeft de laatste vraag opnieuw door', () => {
+  // Dit is wat de fail-safe van de schrijf-node gerust houdt: handbediening meldt zich
+  // na het instellen niet meer, en zonder hartslag leest die stilte als een uitgevallen
+  // stuurder die een lopende laadsessie hoort af te breken.
+  const o = omgeving({ evMode: HANDMATIG })
+  begrenzer({ topic: 'handmatig', payload: { currentA: 12 } }, o.node, o.flow, o.context)
+
+  const uit = begrenzer({ topic: 'hartslag', payload: {} }, o.node, o.flow, o.context)
+  assert.deepStrictEqual(uit, { topic: 'handmatig', payload: { currentA: 12 } })
+})
+
 test('een hartslag zonder laadvraag doet niets', () => {
-  const o = omgeving({ evMode: AUTO, lastMaxA: 8, peblarLimietMa: 16000 })
+  const o = omgeving({ evMode: AUTO, peblarLimietMa: 16000 })
   assert.strictEqual(begrenzer({ topic: 'hartslag', payload: {} }, o.node, o.flow, o.context), null)
 })
 
 test('het topic gaat ongewijzigd door, anders antwoordt de bevestiging de CEM niet', () => {
-  const o = omgeving({ evMode: HANDMATIG, lastMaxA: 16 })
+  const o = omgeving({ evMode: HANDMATIG })
   const uit = begrenzer({ topic: 'handmatig', payload: { currentA: 12 } }, o.node, o.flow, o.context)
   assert.strictEqual(uit.topic, 'handmatig')
 })
 
-test('handmatig wordt nog steeds geklemd zoals voorheen', () => {
-  const o = omgeving({ evMode: HANDMATIG, lastMaxA: 10 })
-  const uit = begrenzer({ topic: 'handmatig', payload: { currentA: 16 } }, o.node, o.flow, o.context)
-  assert.deepStrictEqual(uit, { topic: 'handmatig', payload: { currentA: 10 } })
-  // Geen waarschuwing: die is er alleen als we de ENERGIEMANAGER terugnemen.
-  assert.deepStrictEqual(o.waarschuwingen, [])
-})
-
 test('het aantal fasen blijft bij de vraag horen als er geklemd wordt', () => {
-  const o = omgeving({ evMode: AUTO, lastMaxA: 11 })
-  const uit = begrenzer({ topic: 'dess', payload: { currentA: 16, force1Phase: false } },
+  const o = omgeving({ evMode: AUTO })
+  const uit = begrenzer({ topic: 'dess', payload: { currentA: 32, force1Phase: false } },
     o.node, o.flow, o.context)
-  assert.deepStrictEqual(uit.payload, { currentA: 11, force1Phase: false })
+  assert.deepStrictEqual(uit.payload, { currentA: 16, force1Phase: false })
 })
 
-test('de waarschuwing komt maar een keer per omslag, niet bij elke meting', () => {
-  const o = omgeving({ evMode: AUTO, lastMaxA: 11 })
-  for (let i = 0; i < 4; i++) {
-    begrenzer({ topic: 'dess', payload: { currentA: 16 } }, o.node, o.flow, o.context)
-  }
-  assert.strictEqual(o.waarschuwingen.length, 1)
-
-  o.flowOpslag.set('lastMaxA', 16)
-  begrenzer({ topic: 'dess', payload: { currentA: 16 } }, o.node, o.flow, o.context)
-  assert.strictEqual(o.waarschuwingen.length, 2)
-  assert.match(o.waarschuwingen[1], /ruimte op de hoofdzekering is terug/)
+test('een onbegrepen laadvraag wordt gemeld en niet doorgestuurd', () => {
+  const o = omgeving({ evMode: HANDMATIG })
+  assert.strictEqual(
+    begrenzer({ topic: 'handmatig', payload: { ietsAnders: 1 } }, o.node, o.flow, o.context), null)
+  assert.match(o.waarschuwingen.join(' '), /onbegrepen laadvraag/)
 })
