@@ -87,8 +87,15 @@ test('knijpt de lastverdeling van de paal af, dan melden we de WERKELIJKE stand'
   assert.strictEqual(melding.payload.factor, 0.2)
 })
 
-test('afknijpen tot onder de laadondergrens is standby, geen laden op factor 0', () => {
+test('pauzeert de lastverdeling de paal, dan melden we standby', () => {
+  // Een paal die voor zijn lastverdeling pauzeert, laadt niet meer: charging gaat uit.
+  // Dat onderscheidt deze echte pauze van de firmware die 0 meldt terwijl er stroom
+  // loopt (de test hieronder) - alleen de eerste hoort standby te worden.
   const { melding } = draai(vol({
+    charging: false,
+    powerW: 0,
+    powerPhasesW: [0, 0, 0],
+    currentPhasesMa: [0, 0, 0],
     currentLimitActualMa: 0,
     currentLimitSource: 'Dynamic load balancing',
     limitedByUs: false
@@ -116,6 +123,29 @@ test('de paal die zelf terugneemt wordt gemeld, maar maar een keer per omslag', 
   virtueel({ payload: vol() }, o.node, o.flow, o.context)
   assert.strictEqual(waarschuwingen.length, 2)
   assert.match(waarschuwingen[1], /begrenst niet meer zelf/)
+})
+
+test('een paal die 0 meldt terwijl hij vol laadt, zet ons niet in standby', () => {
+  // Dit is op 2026-11-08 echt misgegaan: deze Peblar rapporteert
+  // ChargeCurrentLimitActual = 0 terwijl hij op 16 A laadt. Blind overnemen meldde
+  // standby aan Dynamic ESS midden in een laadsessie, en dan weet de energiemanager
+  // niet eens meer dat wij 11 kW verbruiken.
+  const { melding, o } = draai(vol({
+    currentLimitActualMa: 0,
+    currentLimitSource: 'Local REST API',
+    limitedByUs: true
+  }), { s2LaadModus: LADEN_MAX })
+  assert.deepStrictEqual(melding.payload, { id: LADEN_MAX, factor: 1 })
+  assert.deepStrictEqual(o.waarschuwingen, [])
+})
+
+test('0 zonder bronnaam is geen begrenzing, ook niet als limitedByUs false is', () => {
+  const { melding } = draai(vol({
+    currentLimitActualMa: 0,
+    currentLimitSource: null,
+    limitedByUs: false
+  }), { s2LaadModus: LADEN_MAX })
+  assert.deepStrictEqual(melding.payload, { id: LADEN_MAX, factor: 1 })
 })
 
 test('oudere firmware zonder ChargeCurrentLimitActual valt terug op onze eigen limiet', () => {
