@@ -2,6 +2,10 @@ node_modules/
 *.log
 .DS_Store
 
+# Kennisgraaf van graphify: lokale analyse-uitvoer, geen broncode.
+# Opnieuw te maken met: /graphify .
+graphify-out/
+
 # Importklare versie met schrijven aan; hoort bij een installatie,
 # niet in de repo. Maak hem met: npm run flow:live
 examples/*.live.json
