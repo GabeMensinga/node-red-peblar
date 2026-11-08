@@ -9,7 +9,9 @@
 // naar de paal gegaan en zou "uitgevoerd" een leugen zijn.
 //
 // We bevestigen de modus die de paal WERKELIJK draait, niet de modus die gevraagd is.
-// Dat verschil ontstaat zodra de begrenzer afknijpt voor de hoofdzekering. De s2-ombc-node
+// Dat verschil ontstaat zodra er minder geladen wordt dan gevraagd - doordat de begrenzer
+// op het bereik van de paal klemt, of doordat de Peblar zelf terugneemt voor zijn
+// lastverdeling op de P1-meter. Juist dat laatste zien we hier pas. De s2-ombc-node
 // vult `factor` met 1 als wij er geen meesturen, dus zonder dit zou elke bevestiging
 // "vol vermogen in deze modus" betekenen en blijft Dynamic ESS rekenen met vermogen dat
 // nooit geleverd is. Een OMBC.Status hoort de actieve modus en factor te melden; dat is

@@ -111,14 +111,32 @@ De voorbeeldflow laat de `/Mode` van de lader bepalen wie aan zet is, en de drie
 stuurders blijven van elkaar af. Twee bronnen die om de beurt iets anders schrijven
 leveren een paal op die blijft schakelen.
 
-| Mode in VRM | Stuurder | Lastverdeling | Fail-safe |
-| --- | --- | --- | --- |
-| 1 Automatisch | Dynamic ESS, via S2 | nee | nee |
-| 0 Handmatig | jij, via VRM | ja | ja |
-| 2 Geplanned laden | het tijdsblok in de flow | ja | ja |
+| Mode in VRM | Stuurder | Fail-safe |
+| --- | --- | --- |
+| 1 Automatisch | Dynamic ESS, via S2 | nee |
+| 0 Handmatig | jij, via VRM | ja |
+| 2 Geplanned laden | het tijdsblok in de flow | ja |
 
-Dynamic ESS gaat bewust boven het eigen laadalgoritme én boven de vangnetten. Hij kent
-het hele huis, de prijzen en de thuisbatterij; deze flow kent alleen de paal. Knijpt de
-lastverdeling zijn setpoint af, dan rekent hij met vermogen dat hij nooit krijgt en
-loopt zijn planning scheef. In de andere twee modi is er niets dat meedenkt, en daar
-zijn die vangnetten juist wel op hun plaats.
+Dynamic ESS gaat bewust boven het eigen laadalgoritme én boven het vangnet. Hij kent
+het hele huis, de prijzen en de thuisbatterij; deze flow kent alleen de paal. In de
+andere twee modi is er niets dat meedenkt, en daar is de fail-safe juist wel op zijn
+plaats.
+
+## De hoofdzekering
+
+Die bewaakt de **paal zelf**, met zijn eigen lastverdeling op de P1-meter. De flow doet
+dat niet nog eens, en dat is een bewuste keuze: twee regelaars op dezelfde grootheid
+gaan elkaar achterna, en de Peblar regelt in zijn eigen lus — sneller, en hij blijft
+doorregelen als Node-RED of de GX stilvalt. Zet de waarde van je hoofdzekering dus in
+de Peblar, niet in de flow.
+
+Reken er niet op dat Victron dit opvangt. Dynamic ESS bewaakt de hoofdzekering niet:
+`GridImportLimit` is invoer voor de *planning* en geen live regeling, en de
+ingangsstroomlimiet van de omvormers knijpt alleen het accu-laden af, niet een
+verbruiker als de auto. Zonder lastverdeling in de paal staat er dus niets tussen.
+
+Wat de flow wél doet is het **terugmelden**: de paal rapporteert in
+`ChargeCurrentLimitActual` en `ChargeCurrentLimitSource` welke grens er werkelijk geldt
+en wie hem stelt (`Dynamic load balancing` als het zijn eigen lastverdeling is). Dat is
+wat er naar Dynamic ESS teruggaat, zodat die niet blijft rekenen met vermogen dat hij
+nooit krijgt.

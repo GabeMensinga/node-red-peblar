@@ -70,7 +70,7 @@ test('groepen overlappen niet en omsluiten hun nodes', () => {
 test('alles wat naar de paal schrijft gaat eerst langs de begrenzer', () => {
   const schrijvers = flow.filter(n => (n.wires || []).some(uit => uit.includes('peblar_write')))
   assert.deepStrictEqual(schrijvers.map(n => n.id), ['fn_begrenzer'],
-    'alleen de begrenzer mag de schrijf-node voeden, anders omzeilt een stuurder de zekeringgrens')
+    'alleen de begrenzer mag de schrijf-node voeden, anders omzeilt een stuurder het bereik van de paal')
 })
 
 test('de drie stuurders komen allemaal bij de begrenzer uit', () => {
@@ -82,7 +82,6 @@ test('de drie stuurders komen allemaal bij de begrenzer uit', () => {
     assert.ok(bronnen.includes(stuurder), `${stuurder} loopt niet via de begrenzer`)
   }
   assert.ok(bronnen.includes('lk_out_venster'), 'het tijdsblok loopt niet via de begrenzer')
-  assert.ok(bronnen.includes('lk_out_last'), 'de lastverdeling stoot de begrenzer niet aan')
 })
 
 test('elke aangeboden modus kan de flow ook echt uitvoeren', () => {
