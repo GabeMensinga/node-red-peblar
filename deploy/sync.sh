@@ -37,6 +37,14 @@ echo "- tests draaien"
 # hoort eerst te kunnen kijken wat er zou gebeuren. Maar hier gaat hij naar een echte
 # installatie, en daar is dry-run juist fout - dan lijkt na een import alles stuk.
 # Vandaar: voor het kopieren opnieuw bouwen met schrijven aan.
+#
+# En daarna meteen weer terug, ook als dit script halverwege afbreekt. build.py schrijft
+# naar het bestand dat in git staat; zonder dit blijft er een voorbeeldflow achter met
+# schrijven AAN en met jouw eigen paaladres erin, en die commit je vroeg of laat mee.
+# PEBLAR_HOST en PEBLAR_DRYRUN gaan hier expres uit: staan ze in je omgeving geexporteerd,
+# dan zou het herstelde bestand ze alsnog bevatten.
+trap '( cd "$HERE" && unset PEBLAR_HOST PEBLAR_DRYRUN && python3 flow/build.py >/dev/null 2>&1 )' EXIT
+
 echo "- voorbeeldflow bouwen met schrijven aan"
 if [ -z "$PEBLAR_HOST" ]; then
   echo "  let op: PEBLAR_HOST niet gezet, de flow krijgt het voorbeeldadres"
