@@ -40,14 +40,12 @@ DRY_RUN = os.environ.get("PEBLAR_DRYRUN", "1") != "0"
 # waarschuwing komt. Je ziet het ook in de systeeminstellingen van de paal zelf.
 EENFASIG = os.environ.get("PEBLAR_EENFASIG", "1") != "0"
 
-# Welke D-Bus-diensten we uitlezen. Deze verschillen per installatie; staat er iets
-# anders bij jou, kies de dienst dan in de node zelf (dat vult hetzelfde veld in).
-# Zoek ze op met `dbus -y` op de GX: de netmeter heet com.victronenergy.grid.<iets>,
-# en het nummer erachter is zijn /DeviceInstance.
+# Welke D-Bus-dienst we gebruiken. Die verschilt per installatie; staat er iets anders
+# bij jou, kies de dienst dan in de node zelf (dat vult hetzelfde veld in). Zoek hem op
+# met `dbus -y` op de GX; het nummer erachter is zijn /DeviceInstance.
 PEBLAR_MODEL = "Peblar Business"
 PEBLAR_FIRMWARE = "1.8.0"
 EVCS_SERVICE = f"com.victronenergy.evcharger/{EVCS_INSTANCE}"
-NETMETER_SERVICE = "com.victronenergy.grid/1"
 
 MODE_STANDBY = "7c3f0a20-0000-4000-8000-000000000001"
 MODE_LADEN = "7c3f0a20-0000-4000-8000-000000000002"
@@ -237,19 +235,22 @@ nodes.append({
     "id": TAB, "type": "tab", "label": "Peblar via VRM", "disabled": False,
     "info": (
         "De Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS.\n\n"
-        "Zes blokken, van boven naar beneden:\n"
+        "Vijf blokken, van boven naar beneden:\n"
         "1. Virtuele lader - wat VRM en Dynamic ESS zien, plus de S2-resourcemanager.\n"
         "2. Metingen - de echte Peblar uitlezen en doorgeven aan de virtuele lader.\n"
         "3. Aansturing - instructies en handbediening omzetten naar een laadstroom.\n"
         "4. Gepland laden - binnen een gekozen tijdsblok laden.\n"
-        "5. Lastverdeling - de laadstroom afstemmen op wat de hoofdzekering overlaat.\n"
-        "6. Laad nu (test) - de knop in VRM nabootsen, om te zien wat er dan gebeurt.\n\n"
+        "5. Laad nu (test) - de knop in VRM nabootsen, om te zien wat er dan gebeurt.\n\n"
+        "DE HOOFDZEKERING BEWAAKT DE PAAL ZELF, met zijn eigen lastverdeling op de\n"
+        "P1-meter. Deze flow doet dat bewust niet nog eens: twee regelaars op dezelfde\n"
+        "grootheid gaan elkaar achterna, en de paal regelt sneller en blijft doorregelen\n"
+        "als Node-RED of de GX stilvalt. Zet de zekeringwaarde dus in de Peblar zelf.\n\n"
         "WIE STUURT ER, EN IN WELKE VOLGORDE:\n"
-        "- Automatisch (Mode 1): Dynamic ESS, via S2. Die gaat boven alles. Wij klemmen\n"
-        "  niet en onze fail-safe staat uit; hij bewaakt zichzelf.\n"
+        "- Automatisch (Mode 1): Dynamic ESS, via S2. Die gaat boven alles. Onze\n"
+        "  fail-safe staat uit; hij bewaakt zichzelf.\n"
         "- Handmatig (Mode 0): jij, via de knoppen in VRM.\n"
         "- Geplanned laden (Mode 2): het tijdsblok hieronder.\n"
-        "Bij die laatste twee gelden wel de lastverdeling en de fail-safe.\n\n"
+        "Bij die laatste twee geldt wel de fail-safe.\n\n"
         "VOORDAT JE DIT AANZET:\n"
         "- Vul het API-token van de Peblar in bij de laadpaal-config (webinterface,\n"
         "  Geavanceerde instellingen) en zet de lokale API op ReadWrite.\n"
@@ -264,9 +265,7 @@ nodes.append({
         "- host van de laadpaal, en de max. stroom (16000 mA voor 11 kW, 32000 voor 22 kW)\n"
         "  plus het aantal fasen. Die bepalen ook het vermogensbereik in de OMBC-modi.\n"
         "- de drie tijdsblokken en de naam van de schakelaar bij Gepland laden.\n"
-        "- de D-Bus-diensten bovenin build.py: de virtuele lader en de netmeter.\n"
-        "- bij Lastverdeling: de waarde van je hoofdzekering bovenin de node\n"
-        "  'Ruimte op de zekering'.\n"
+        "- de D-Bus-dienst van de virtuele lader, bovenin build.py.\n"
     ),
 })
 
@@ -366,10 +365,10 @@ nodes += [
     link_in("lk_in_ev_control", "handbediening", 130, 840, G3, ["lk_out_ev_control"], [["fn_handbediening"]]),
     link_in("lk_in_instr", "S2-instructies", 130, 940, G3, ["lk_out_instr"], [["fn_modus_s2"]]),
     link_in("lk_in_laadvraag", "laadvraag", 130, 1000, G3,
-            ["lk_out_venster", "lk_out_last"], [["fn_begrenzer"]]),
-    # Alles wat naar de paal gaat komt hier langs: een plek waar de hoofdzekering
-    # de bovengrens legt, zodat geen van de drie stuurders dat zelf hoeft te weten.
-    function_node("fn_begrenzer", "Lastverdeling toepassen", "begrenzer",
+            ["lk_out_venster"], [["fn_begrenzer"]]),
+    # Alles wat naar de paal gaat komt hier langs: een plek waar het bereik van de paal
+    # de grens legt, zodat geen van de drie stuurders dat zelf hoeft te weten.
+    function_node("fn_begrenzer", "Laadvraag naar de paal", "begrenzer",
                   620, 890, 1, [["peblar_write"]], G3),
     # Dynamic ESS herhaalt een ongewijzigd setpoint niet, dus zonder dit zou de
     # fail-safe van de schrijf-node een lopende laadsessie na een half uur afbreken.
@@ -442,7 +441,7 @@ nodes += [
 
 # --- groep 4: laad nu -----------------------------------------------------------------
 nodes.append({
-    "id": G4, "type": "group", "z": TAB, "name": "6. Laad nu (test)",
+    "id": G4, "type": "group", "z": TAB, "name": "5. Laad nu (test)",
     "style": {"label": True},
     "nodes": ["inj_laadnu_aan", "inj_laadnu_uit", "fn_laadnu", "exec_vrmflags", "dbg_laadnu"],
     "x": 54, "y": 1139, "w": 1200, "h": 162,
@@ -531,54 +530,6 @@ nodes += [
      "action": "obj", "property": "payload", "x": 640, "y": 1170, "wires": [["fn_venster"]]},
 ]
 
-# --- groep 6: lastverdeling -----------------------------------------------------------
-# De Peblar kan zijn eigen lastverdeling alleen als vaste instelling aan, niet dynamisch.
-# Daarom meten we de netstroom zelf en geven we de auto de ruimte die overblijft.
-G6 = "grp_last"
-
-nodes.append({
-    "id": G6, "type": "group", "z": TAB, "name": "5. Lastverdeling (hoofdzekering bewaken)",
-    "style": {"label": True}, "nodes": [
-        "cmt_last", "gm_l1", "gm_l2", "gm_l3", "fn_last", "lk_out_last", "dbg_last",
-    ],
-    "x": 54, "y": 1839, "w": 1092, "h": 242,
-})
-
-# De naam van elke meter-node wordt zijn msg.topic; daar leest de rekennode de fase uit.
-# Hernoem je ze, houd dan "L1", "L2" en "L3" erin staan.
-def netmeter(nid, fase, y):
-    return {"id": nid, "type": "victron-input-gridmeter", "z": TAB, "g": G6,
-            "name": f"Net {fase} (A)", "outputs": 1, "client": "victron-client-id",
-            "service": NETMETER_SERVICE, "path": f"/Ac/{fase}/Current", "serviceObj": None, "pathObj": None,
-            "initial": None, "onlyChanges": False, "roundValues": "no", "rateLimit": 2,
-            "x": 200, "y": y, "wires": [["fn_last"]]}
-
-
-nodes += [
-    {"id": "cmt_last", "type": "comment", "z": TAB, "g": G6,
-     "name": "Controleer of dit je netmeter is",
-     "info": (
-         "De drie nodes hieronder lezen de stroom per fase van je netmeter. Er staat al\n"
-         "een dienst ingevuld; klopt die niet voor jouw installatie, kies hem dan in de\n"
-         "node zelf.\n\n"
-         "Zolang er geen meting binnenkomt klemt de begrenzer niets af en werkt de flow\n"
-         "precies zoals daarvoor. Zet in fn_lastverdeling de waarde van je hoofdzekering;\n"
-         "hij staat op 25 A per fase met 2 A marge.\n\n"
-         "Dit geldt voor Handmatig en Geplanned laden. In Automatisch gaat Dynamic ESS\n"
-         "voor: die kent het hele huis en de prijzen, en zou van slag raken als wij zijn\n"
-         "setpoint stilletjes afknijpen."
-     ),
-     "x": 400, "y": 1880, "wires": []},
-    netmeter("gm_l1", "L1", 1940),
-    netmeter("gm_l2", "L2", 1990),
-    netmeter("gm_l3", "L3", 2040),
-    function_node("fn_last", "Ruimte op de zekering", "lastverdeling", 520, 1990, 1,
-                  [["lk_out_last", "dbg_last"]], G6),
-    link_out("lk_out_last", "laadvraag", 800, 1990, G6, ["lk_in_laadvraag"]),
-    debug_node("dbg_last", "lastverdeling", 800, 2040, G6, status="payload.maxA"),
-]
-
-
 # --- plattegrond ----------------------------------------------------------------------
 # Alle posities op een plek, zodat het overzichtelijk blijft als er iets bij komt.
 # Groepen liggen in vaste banen onder elkaar; binnen een groep staan de bronnen links,
@@ -591,8 +542,7 @@ GROEPEN = {
     G2: (500, 220),
     G3: (760, 420),
     G5: (1220, 460),
-    G6: (1720, 240),
-    G4: (2000, 180),
+    G4: (1720, 180),
 }
 
 POSITIES = {
@@ -617,9 +567,9 @@ POSITIES = {
     "lk_out_modus_antwoord": (650, 1030),
     "in_modus": (150, 1090), "fn_modus": (400, 1090),
     "catch_fouten": (650, 1150), "dbg_fout": (880, 1150),
-    # G4 = blok 6 - laad nu (test), onderaan de tab
-    "inj_laadnu_aan": (170, 2060), "inj_laadnu_uit": (170, 2120),
-    "fn_laadnu": (430, 2090), "exec_vrmflags": (700, 2090), "dbg_laadnu": (960, 2090),
+    # G4 = blok 5 - laad nu (test), onderaan de tab
+    "inj_laadnu_aan": (170, 1780), "inj_laadnu_uit": (170, 1840),
+    "fn_laadnu": (430, 1810), "exec_vrmflags": (700, 1810), "dbg_laadnu": (960, 1810),
     # G5 = blok 4 - gepland laden
     "cmt_venster": (400, 1260),
     "inj_herstel": (170, 1310), "file_lezen": (430, 1310), "json_herstel": (700, 1310),
@@ -628,10 +578,6 @@ POSITIES = {
     "inj_venster_uit": (170, 1590), "inj_minuut": (170, 1640),
     "fn_venster": (520, 1490), "lk_out_venster": (800, 1490), "dbg_venster": (800, 1570),
     "json_venster": (800, 1440), "file_venster": (1000, 1440),
-    # G6 = blok 5 - lastverdeling
-    "cmt_last": (400, 1760),
-    "gm_l1": (200, 1820), "gm_l2": (200, 1870), "gm_l3": (200, 1920),
-    "fn_last": (520, 1870), "lk_out_last": (800, 1820), "dbg_last": (800, 1920),
 }
 
 # De oversteekjes tussen de blokken. Een link-node doet hetzelfde als een draad, maar
@@ -652,7 +598,7 @@ for gid, nid in ((G1, "lk_in_bevestiging"), (G3, "lk_out_bevestiging"),
             n["nodes"].append(nid)
 
 # Een korte uitleg bovenin elk blok, zodat je niet in de code hoeft te duiken om te zien
-# wat er gebeurt en waarom. Gepland laden en Lastverdeling hebben er al een.
+# wat er gebeurt en waarom. Gepland laden heeft er al een.
 TOELICHTING = {
     G1: ("cmt_virtueel", "Wat VRM en Dynamic ESS van ons zien", 250, 60, (
         "De virtuele lader is wat er in VRM verschijnt; de resourcemanager ernaast biedt\n"
@@ -668,6 +614,10 @@ TOELICHTING = {
         "De tweede uitgang meldt de ACTIEVE bedrijfsmodus terug aan de energiemanager.\n"
         "Zonder dat weet Dynamic ESS niet in welke modus we staan en stuurt hij geen\n"
         "instructies - dan lijkt alles te werken terwijl er niets gebeurt.\n\n"
+        "Die melding volgt ChargeCurrentLimitActual, niet de stroom die wij schreven.\n"
+        "Neemt de paal zelf terug voor zijn lastverdeling op de P1-meter, dan meldt dit\n"
+        "blok de lagere modus en factor, en blijft Dynamic ESS niet plannen met vermogen\n"
+        "dat hij nooit krijgt. Je ziet het ook in het log, bij elke omslag een regel.\n\n"
         "De knop 'systeeminfo opvragen' beantwoordt in een klik of deze paal tijdens het\n"
         "laden van drie fasen naar een kan schakelen. Kan hij dat niet, dan negeert de API\n"
         "Force1Phase STILZWIJGEND en laadt hij op driemaal het ingeplande vermogen. Zet\n"
@@ -677,15 +627,17 @@ TOELICHTING = {
         "Drie stuurders komen hier binnen: de handbediening uit VRM, de S2-instructies van\n"
         "Dynamic ESS, en het tijdsblok van gepland laden. Welke het wordt hangt af van de\n"
         "modus die VRM meldt; die lezen we onderin dit blok uit.\n\n"
-        "DYNAMIC ESS GAAT BOVEN ONS EIGEN ALGORITME. In Automatisch klemt de begrenzer\n"
-        "niet en blijft de fail-safe uit: die bewaakt zichzelf, en onze vangnetten zouden\n"
-        "zijn planning alleen maar in de weg zitten. De lastverdeling en de fail-safe\n"
-        "gelden dus alleen bij handmatig en gepland laden.\n\n"
+        "DYNAMIC ESS GAAT BOVEN ONS EIGEN ALGORITME. In Automatisch blijft de fail-safe\n"
+        "uit: die bewaakt zichzelf, en ons vangnet zou zijn planning alleen maar in de\n"
+        "weg zitten. De fail-safe geldt dus alleen bij handmatig en gepland laden.\n\n"
+        "De hoofdzekering staat hier niet tussen: die bewaakt de Peblar zelf, met zijn\n"
+        "lastverdeling op de P1-meter. Deze node begrenst alleen op het bereik van de\n"
+        "paal (6-16 A); onder de 6 A pauzeert hij, want zo laag kan een auto niet laden.\n\n"
         "De hartslag elke 5 minuten houdt de laadstroom in stand. Dynamic ESS herhaalt een\n"
         "ongewijzigd setpoint namelijk niet, en zonder hartslag zou de fail-safe daar een\n"
         "stille sessie in zien."
     )),
-    G4: ("cmt_laadnu", "Alleen om te testen", 250, 2020, (
+    G4: ("cmt_laadnu", "Alleen om te testen", 250, 1740, (
         "Bootst de knop 'laad nu' in VRM na, door de vlaggen te schrijven die VRM daarvoor\n"
         "gebruikt. Handig om te zien wat Dynamic ESS dan vraagt en welke modus hij kiest.\n\n"
         "Dit blok hoort niet bij het dagelijks gebruik; in VRM zelf zit dezelfde knop."
