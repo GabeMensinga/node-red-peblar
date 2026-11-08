@@ -115,28 +115,39 @@ const MAX_A = __MAX_A__
 // normale gang van zaken: vol huis, auto terug. Andere bronnen doen hetzelfde
 // (installatielimiet, kabel, temperatuur).
 //
-// ChargeCurrentLimitActual is wat er na al die bronnen overblijft en
-// ChargeCurrentLimitSource zegt wie de grens stelt. Rekenden we hier met wat WIJ
-// schreven, dan zou de OMBC.Status "vol vermogen in deze modus" blijven melden terwijl
-// de auto de helft krijgt, en blijft Dynamic ESS plannen met vermogen dat hij nooit
-// krijgt. Precies wat deze terugkoppeling hoort te voorkomen.
+// ChargeCurrentLimitActual hoort te zeggen wat er na al die bronnen overblijft, en
+// ChargeCurrentLimitSource wie de grens stelt. Rekenden we alleen met wat WIJ schreven,
+// dan zou de OMBC.Status "vol vermogen in deze modus" blijven melden terwijl de auto de
+// helft krijgt, en blijft Dynamic ESS plannen met vermogen dat hij nooit krijgt.
 //
-// Oudere firmware kent het veld niet; dan valt het terug op onze eigen limiet, en dan
-// is dit net zo goed of slecht als voorheen.
+// MAAR: dat veld blind overnemen mag niet. Op deze paal stond ChargeCurrentLimitActual
+// op 0 terwijl hij op 16 A laadde (gemeten 2026-11-08: /Status 2, /Current 15,2 A,
+// 10794 W, onze eigen limiet 16000 mA). Overnemen betekende standby melden midden in
+// een laadsessie, en dan weet de energiemanager niet eens meer dat wij verbruiken. Het
+// veld is dus niet op elke firmware "de laagste van alle begrenzers".
+//
+// Daarom is wat WIJ schreven de basis, en nemen we alleen terug als de paal expliciet
+// zegt dat een ANDERE bron hem verder knijpt. Dan staat er een bronnaam bij
+// (`Dynamic load balancing` voor de lastverdeling op de P1-meter) en is limitedByUs
+// false. Zegt hij niets, of noemt hij onszelf, dan geldt onze eigen limiet.
 //
 // LET OP: de client zet een ontbrekend veld op null, en Number(null) is 0, niet NaN.
 // Rechtstreeks door Number() halen zou een paal zonder dit veld dus als "begrensd op
-// 0 mA" lezen en standby melden terwijl hij vol laadt. Vandaar getal().
+// 0 mA" lezen. Vandaar getal().
 const getal = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v))
 const geschrevenMa = getal(s.currentLimitMa)
 const actueelMa = getal(s.currentLimitActualMa)
-// ChargeCurrentLimitActual is de laagste van ALLE begrenzers, de onze inbegrepen, dus
-// hij hoort nooit boven onze eigen limiet uit te komen. Toch nemen we de laagste van de
-// twee: zou een firmware het veld lezen als "de grens van de andere bronnen", dan
-// zouden we bij een rustig huis vol vermogen melden terwijl wij net hadden teruggenomen.
-const grensMa = Number.isFinite(actueelMa)
-  ? (Number.isFinite(geschrevenMa) ? Math.min(actueelMa, geschrevenMa) : actueelMa)
-  : geschrevenMa
+
+const anderBegrenst =
+  s.limitedByUs === false &&
+  typeof s.currentLimitSource === 'string' && s.currentLimitSource !== '' &&
+  Number.isFinite(actueelMa) && Number.isFinite(geschrevenMa) &&
+  actueelMa < geschrevenMa &&
+  // Laatste vangnet: meldt de paal dat hij laadt, dan is een grens van 0 onzin.
+  // Liever een cyclus achterlopen dan standby melden terwijl er stroom loopt.
+  !(s.charging === true && actueelMa <= 0)
+
+const grensMa = anderBegrenst ? actueelMa : geschrevenMa
 
 // Twee modi laden: de regelbare en de vaste op de bovengrens. Op de bovengrens kunnen
 // het er allebei zijn; die knoop hakken we door met de laatste bevestigde instructie.
@@ -171,8 +182,7 @@ const huidigeFactor = werkelijk.factor
 // Knijpt de paal zelf af, dan hoort dat in het log te staan - maar alleen bij de
 // omslag, niet elke tien seconden. Zonder deze regel zie je in VRM een lagere
 // laadstroom dan gevraagd zonder dat ergens staat wie hem terugnam.
-const paalKnijpt = Number.isFinite(actueelMa) && Number.isFinite(geschrevenMa) &&
-  actueelMa < geschrevenMa && s.limitedByUs === false
+const paalKnijpt = anderBegrenst
 if (paalKnijpt !== Boolean(flow.get('paalKnijpt'))) {
   flow.set('paalKnijpt', paalKnijpt)
   if (paalKnijpt) {
