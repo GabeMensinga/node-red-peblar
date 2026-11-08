@@ -72,10 +72,6 @@ node.status({
 // De vensternode vergelijkt zijn besluit met deze waarde: zo merkt hij het als
 // iets anders de paal ondertussen heeft aangezet.
 flow.set('peblarLimietMa', s.currentLimitMa)
-// De lastverdeling rekent vanaf wat de auto NU werkelijk trekt, niet vanaf de
-// ingestelde limiet: trekt hij minder dan is toegestaan, dan is die limiet niet
-// bindend en zou rekenen met de limiet ruimte laten zien die er niet is.
-flow.set('peblarStroomA', velden['/Current'])
 
 // --- Doet de paal wat we vroegen qua fasen? -------------------------------------------
 // Force1Phase wordt stilzwijgend genegeerd door een paal die geen fasen kan wisselen
@@ -105,27 +101,94 @@ if (gevraagd1Fase !== null && gevraagd1Fase !== undefined && s.charging) {
 // de laadlimiet van de paal, telkens als die verandert.
 const MODE_STANDBY = '__MODE_STANDBY__'
 const MODE_LADEN = '__MODE_LADEN__'
+const MODE_LADEN_MAX = '__MODE_LADEN_MAX__'
+const MODE_LADEN_1F = '__MODE_LADEN_1F__'
+const MODE_LADEN_1F_MAX = '__MODE_LADEN_1F_MAX__'
+const MIN_A = __MIN_A__
+const MAX_A = __MAX_A__
 
-// Twee modi laden: de regelbare en de vaste op de bovengrens. Welke van de twee
-// actief is weten we niet uit de laadstroom - op 16 A kunnen het er allebei zijn -
-// dus nemen we die van de laatste bevestigde instructie. Noemden we hier altijd de
-// regelbare, dan zou Dynamic ESS na een instructie voor de vaste modus een verschil
-// blijven zien en instructies blijven herhalen.
+// WELKE GRENS GELDT ER WERKELIJK?
 //
-// De factor hoort er net zo goed bij: zonder vult de s2-ombc-node hem met 1, en dan
-// melden we vol vermogen terwijl de begrenzer misschien net heeft afgeknepen voor de
-// hoofdzekering. Beide waarden komen uit de bevestigingsnode, die ze na elke
-// schrijfactie bijwerkt.
-const laadModus = flow.get('s2LaadModus') || MODE_LADEN
-const laadFactor = Number(flow.get('s2LaadFactor'))
-const laadt = s.currentLimitMa > 0
-const huidigeModus = laadt ? laadModus : MODE_STANDBY
-const huidigeFactor = laadt && Number.isFinite(laadFactor) ? laadFactor : 1
+// Wij schrijven ChargeCurrentLimit, maar dat is niet de grens waarop geladen wordt. De
+// paal begrenst daar zelf overheen, en sinds de hoofdzekering door zijn eigen
+// lastverdeling op de P1-meter wordt bewaakt is dat geen uitzondering meer maar de
+// normale gang van zaken: vol huis, auto terug. Andere bronnen doen hetzelfde
+// (installatielimiet, kabel, temperatuur).
+//
+// ChargeCurrentLimitActual is wat er na al die bronnen overblijft en
+// ChargeCurrentLimitSource zegt wie de grens stelt. Rekenden we hier met wat WIJ
+// schreven, dan zou de OMBC.Status "vol vermogen in deze modus" blijven melden terwijl
+// de auto de helft krijgt, en blijft Dynamic ESS plannen met vermogen dat hij nooit
+// krijgt. Precies wat deze terugkoppeling hoort te voorkomen.
+//
+// Oudere firmware kent het veld niet; dan valt het terug op onze eigen limiet, en dan
+// is dit net zo goed of slecht als voorheen.
+//
+// LET OP: de client zet een ontbrekend veld op null, en Number(null) is 0, niet NaN.
+// Rechtstreeks door Number() halen zou een paal zonder dit veld dus als "begrensd op
+// 0 mA" lezen en standby melden terwijl hij vol laadt. Vandaar getal().
+const getal = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v))
+const geschrevenMa = getal(s.currentLimitMa)
+const actueelMa = getal(s.currentLimitActualMa)
+// ChargeCurrentLimitActual is de laagste van ALLE begrenzers, de onze inbegrepen, dus
+// hij hoort nooit boven onze eigen limiet uit te komen. Toch nemen we de laagste van de
+// twee: zou een firmware het veld lezen als "de grens van de andere bronnen", dan
+// zouden we bij een rustig huis vol vermogen melden terwijl wij net hadden teruggenomen.
+const grensMa = Number.isFinite(actueelMa)
+  ? (Number.isFinite(geschrevenMa) ? Math.min(actueelMa, geschrevenMa) : actueelMa)
+  : geschrevenMa
+
+// Twee modi laden: de regelbare en de vaste op de bovengrens. Op de bovengrens kunnen
+// het er allebei zijn; die knoop hakken we door met de laatste bevestigde instructie.
+// Noemden we hier altijd de regelbare, dan zou Dynamic ESS na een instructie voor de
+// vaste modus een verschil blijven zien en instructies blijven herhalen.
+//
+// Dezelfde berekening als in fn_bevestiging.js, met dezelfde grenzen: de factor loopt
+// lineair over het vermogensbereik van een modus, en binnen een vast aantal fasen is
+// vermogen lineair in de stroom. Het verschil zit in de INVOER - daar wat we vroegen
+// (is de instructie uitgevoerd?), hier wat de paal werkelijk toelaat (wat draaien we
+// nu?). Sinds de paal zelf begrenst lopen die twee uiteen, en dat is de bedoeling.
+function werkelijkeModus (ma, eenFase) {
+  if (!(ma > 0)) return { id: MODE_STANDBY, factor: 1 }
+  const stroomA = ma / 1000
+  if (stroomA >= MAX_A) {
+    const vast = eenFase ? MODE_LADEN_1F_MAX : MODE_LADEN_MAX
+    const regelbaar = eenFase ? MODE_LADEN_1F : MODE_LADEN
+    return { id: flow.get('s2LaadModus') === regelbaar ? regelbaar : vast, factor: 1 }
+  }
+  const breedte = MAX_A - MIN_A
+  const ruw = breedte > 0 ? (stroomA - MIN_A) / breedte : 1
+  return {
+    id: eenFase ? MODE_LADEN_1F : MODE_LADEN,
+    factor: Math.min(1, Math.max(0, Math.round(ruw * 1000) / 1000))
+  }
+}
+
+const werkelijk = werkelijkeModus(grensMa, Boolean(flow.get('gevraagd1Fase')))
+const huidigeModus = werkelijk.id
+const huidigeFactor = werkelijk.factor
+
+// Knijpt de paal zelf af, dan hoort dat in het log te staan - maar alleen bij de
+// omslag, niet elke tien seconden. Zonder deze regel zie je in VRM een lagere
+// laadstroom dan gevraagd zonder dat ergens staat wie hem terugnam.
+const paalKnijpt = Number.isFinite(actueelMa) && Number.isFinite(geschrevenMa) &&
+  actueelMa < geschrevenMa && s.limitedByUs === false
+if (paalKnijpt !== Boolean(flow.get('paalKnijpt'))) {
+  flow.set('paalKnijpt', paalKnijpt)
+  if (paalKnijpt) {
+    node.warn('de paal begrenst zelf op ' + actueelMa + ' mA (' +
+      (s.currentLimitSource || 'onbekende bron') + '); wij vroegen ' + geschrevenMa +
+      ' mA. Dat is gemeld aan de energiemanager.')
+  } else {
+    node.warn('de paal begrenst niet meer zelf; onze laadstroom geldt weer')
+  }
+}
+
 const cemId = flow.get('cemId')
 let bevestiging = null
 
-// Melden bij elke wisseling van modus OF factor: knijpt de begrenzer binnen dezelfde
-// modus af, dan verandert alleen de factor, en juist dat moet de CEM weten.
+// Melden bij elke wisseling van modus OF factor: wordt er binnen dezelfde modus minder
+// geladen, dan verandert alleen de factor, en juist dat moet de CEM weten.
 if (cemId && (flow.get('gemeldeModus') !== huidigeModus || flow.get('gemeldeFactor') !== huidigeFactor)) {
   flow.set('gemeldeModus', huidigeModus)
   flow.set('gemeldeFactor', huidigeFactor)
