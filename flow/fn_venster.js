@@ -23,7 +23,10 @@ const PRESETS = [
   { van: '22:00', tot: '06:00' }
 ]
 
-const STANDAARD = { van: '23:00', tot: '07:00', actief: false, stroomA: 16 }
+// Bovengrens van de paal; build.py vult hem in vanuit dezelfde bron als de begrenzer.
+const MAX_A = __MAX_A__
+
+const STANDAARD = { van: '23:00', tot: '07:00', actief: false, stroomA: MAX_A }
 const MODE_AUTO = 1
 const MODE_INGEPLAND = 2
 
@@ -59,7 +62,19 @@ if (!isTik) {
     if (p.van !== undefined) { cfg.van = String(p.van); instelling = true }
     if (p.tot !== undefined) { cfg.tot = String(p.tot); instelling = true }
     if (p.actief !== undefined) { cfg.actief = Boolean(p.actief); instelling = true }
-    if (p.stroomA !== undefined) { cfg.stroomA = Number(p.stroomA); instelling = true }
+    if (p.stroomA !== undefined) {
+      // Alleen overnemen wat een laadstroom KAN zijn. Deze instelling wordt bewaard -
+      // in de flowcontext en in venster.json - dus een vertypte waarde als "16 A" zou
+      // hier als NaN blijven staan en gepland laden voorgoed stilzetten.
+      const a = Number(p.stroomA)
+      if (!Number.isFinite(a) || a < 0 || a > MAX_A) {
+        node.warn('onbruikbare laadstroom voor het venster: ' + JSON.stringify(p.stroomA) +
+          ' (0-' + MAX_A + ' A verwacht); de vorige waarde van ' + cfg.stroomA + ' A blijft staan')
+      } else {
+        cfg.stroomA = a
+        instelling = true
+      }
+    }
     if (p.venster !== undefined && Number.isInteger(Number(p.venster))) {
       const i = Number(p.venster)
       if (PRESETS[i]) { cfg.van = PRESETS[i].van; cfg.tot = PRESETS[i].tot; cfg.actief = true; instelling = true }
@@ -111,7 +126,13 @@ if (!cfg.actief) {
 
 function minuten (hhmm) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim())
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null
+  if (!m) return null
+  const uur = Number(m[1])
+  const min = Number(m[2])
+  // '25:99' past op het patroon maar bestaat niet als tijdstip; zonder deze controle
+  // levert het een getal op dat nooit met de klok overeenkomt en staat het blok stil.
+  if (uur > 23 || min > 59) return null
+  return uur * 60 + min
 }
 
 const van = minuten(cfg.van)

@@ -1,0 +1,217 @@
+'use strict'
+
+// Gedragstests voor nodes/peblar-write.js - de enige code in dit pakket die echt naar
+// de laadpaal schrijft.
+//
+// guards.test.js test de losse bouwstenen (afkappen, drempel, pauzelimiet, fail-safe).
+// Hier draaien we de node zelf, met een nagebootste Node-RED en een nep-paal, want het
+// gaat juist om hoe die bouwstenen SAMEN uitpakken. De regel die er het meest toe doet:
+// een fasewissel moet altijd door, ook als de stroom gelijk blijft - anders staat de paal
+// op drie fasen terwijl de energiemanager eenfasig vermogen heeft ingepland.
+
+const test = require('node:test')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const NODES_DIR = path.join(__dirname, '..', 'nodes')
+const CATALOGUS = JSON.parse(
+  fs.readFileSync(path.join(NODES_DIR, 'locales', 'en-US', 'peblar-write.json'), 'utf8'))
+
+const maakNode = require(path.join(NODES_DIR, 'peblar-write.js'))
+
+/** Nep-paal: onthoudt wat er geschreven is en wat de node terugleest. */
+function nepPaal (ev) {
+  const paal = {
+    maxCurrentMa: 16000,
+    gelezen: 0,
+    patches: [],
+    ongeldig: 0,
+    ev: Object.assign({ ChargeCurrentLimit: 16000, Force1Phase: false }, ev),
+    readEvInterface () {
+      paal.gelezen += 1
+      return Promise.resolve(paal.ev)
+    },
+    invalidateEvInterface () { paal.ongeldig += 1 },
+    client: {
+      patchEvInterface (velden) {
+        paal.patches.push(velden)
+        return Promise.resolve({})
+      },
+      setForce1Phase (aan) {
+        paal.patches.push({ force1Phase: aan })
+        return Promise.resolve({})
+      }
+    }
+  }
+  return paal
+}
+
+/**
+ * Bouwt de node met een nep-RED. Geeft terug waarmee je hem kunt aansturen, plus
+ * alles wat hij naar buiten heeft gedaan.
+ */
+function bouw (config, paal) {
+  const verzonden = []
+  const fouten = []
+  const waarschuwingen = []
+  const statussen = []
+  let invoer = null
+  let sluiten = null
+
+  const node = {
+    on (gebeurtenis, fn) {
+      if (gebeurtenis === 'input') invoer = fn
+      if (gebeurtenis === 'close') sluiten = fn
+    },
+    send: (m) => verzonden.push(m),
+    status: (s) => statussen.push(s),
+    warn: (t) => waarschuwingen.push(String(t)),
+    error: (e) => fouten.push(e)
+  }
+
+  let Constructor = null
+  maakNode({
+    nodes: {
+      createNode () {},
+      getNode () { return paal },
+      registerType (type, fn) { Constructor = fn }
+    },
+    _ (sleutel) {
+      // Dezelfde controle als in nodes.test.js: een sleutel die niet bestaat zou op het
+      // toestel een lege statusregel geven, en dat zie je pas als je ernaar zoekt.
+      const tekst = sleutel.split('.')
+        .reduce((w, d) => (w === undefined ? undefined : w[d]), CATALOGUS)
+      assert.ok(tekst !== undefined, 'onbekende vertaalsleutel: ' + sleutel)
+      return tekst
+    }
+  })
+  assert.ok(Constructor, 'peblar-write heeft zich niet aangemeld')
+  Constructor.call(node, Object.assign({ charger: 'paal1' }, config))
+
+  return {
+    verzonden,
+    fouten,
+    waarschuwingen,
+    statussen,
+    sluit: () => (sluiten ? sluiten() : undefined),
+    /** Stuurt een bericht naar binnen en wacht tot de node klaar is. */
+    stuur (payload, topic) {
+      return new Promise((klaar, mislukt) => {
+        invoer({ payload, topic }, (m) => verzonden.push(m), (err) => (err ? mislukt(err) : klaar()))
+      })
+    }
+  }
+}
+
+// --- De regel waar het om draait --------------------------------------------------
+
+test('een fasewissel gaat door, ook als de laadstroom gelijk blijft', async () => {
+  const paal = nepPaal({ ChargeCurrentLimit: 10000, Force1Phase: false })
+  const n = bouw({ dryRun: false, writeThresholdMa: 500 }, paal)
+
+  await n.stuur({ currentMa: 10000, force1Phase: true })
+
+  assert.strictEqual(paal.patches.length, 1, 'de fasewissel is niet geschreven')
+  assert.deepStrictEqual(paal.patches[0], { chargeCurrentLimitMa: 10000, force1Phase: true })
+})
+
+test('stroom en fasen gaan in EEN patch, niet in twee', async () => {
+  // Twee patches achter elkaar betekent dat de paal er even tussenin staat met de
+  // nieuwe stroom op de oude fasen: van eenfasig 16 A naar driefasig 6 A gaat dan
+  // over driefasig 16 A, oftewel 11 kW.
+  const paal = nepPaal({ ChargeCurrentLimit: 16000, Force1Phase: true })
+  const n = bouw({ dryRun: false }, paal)
+
+  await n.stuur({ currentMa: 6000, force1Phase: false })
+
+  assert.strictEqual(paal.patches.length, 1)
+  assert.deepStrictEqual(paal.patches[0], { chargeCurrentLimitMa: 6000, force1Phase: false })
+})
+
+test('zonder fasewissel blijft een klein verschil onder de drempel ongeschreven', async () => {
+  const paal = nepPaal({ ChargeCurrentLimit: 10000, Force1Phase: false })
+  const n = bouw({ dryRun: false, writeThresholdMa: 500 }, paal)
+
+  await n.stuur({ currentMa: 10200, force1Phase: false })
+
+  assert.deepStrictEqual(paal.patches, [])
+  assert.strictEqual(n.verzonden[0].payload.reasonCode, 'belowThreshold')
+})
+
+// --- De sloten --------------------------------------------------------------------
+
+test('in dry-run gaat er niets naar de paal', async () => {
+  const paal = nepPaal({ ChargeCurrentLimit: 6000 })
+  const n = bouw({ dryRun: true }, paal)
+
+  await n.stuur({ currentMa: 16000 })
+
+  assert.deepStrictEqual(paal.patches, [])
+  assert.strictEqual(n.verzonden[0].payload.dryRun, true)
+  assert.strictEqual(n.verzonden[0].payload.targetMa, 16000)
+})
+
+test('boven de installatiegrens wordt afgekapt voordat er geschreven wordt', async () => {
+  const paal = nepPaal({ ChargeCurrentLimit: 6000 })
+  const n = bouw({ dryRun: false, maxCurrentMa: 10000 }, paal)
+
+  await n.stuur({ currentMa: 32000 })
+
+  assert.deepStrictEqual(paal.patches, [{ chargeCurrentLimitMa: 10000 }])
+  assert.strictEqual(n.verzonden[0].payload.adjustReasonCode, 'clampedToMax')
+})
+
+test('de pauze na de limiet wordt geweigerd in plaats van geschreven', async () => {
+  const paal = nepPaal({ ChargeCurrentLimit: 16000 })
+  const n = bouw({ dryRun: false, maxPauses: 1 }, paal)
+
+  await n.stuur({ pause: true })
+  await n.stuur({ pause: true })
+
+  assert.strictEqual(paal.patches.length, 1, 'de tweede pauze had niet geschreven mogen worden')
+  const laatste = n.verzonden[n.verzonden.length - 1].payload
+  assert.strictEqual(laatste.reasonCode, 'pauseLimit')
+  assert.ok(laatste.retryAfterS > 0)
+})
+
+// --- Klokken ----------------------------------------------------------------------
+
+test('na het sluiten van de node staat er geen klok meer open', async () => {
+  // Regressietest. De herpoging van de fail-safe werd eerder niet bijgehouden: na een
+  // redeploy schreef een al opgeruimde node alsnog naar de paal.
+  const echteSet = global.setTimeout
+  const echteClear = global.clearTimeout
+  const klokken = []
+  const gewist = []
+  global.setTimeout = (fn, ms) => {
+    const handle = { fn, ms, unref () { return handle } }
+    klokken.push(handle)
+    return handle
+  }
+  global.clearTimeout = (handle) => gewist.push(handle)
+
+  try {
+    const paal = nepPaal({ ChargeCurrentLimit: 16000 })
+    const n = bouw({ dryRun: false, maxPauses: 1, failSafeS: 60, failSafeMa: 0 }, paal)
+
+    // Eerst de pauzelimiet volmaken, daarna de fail-safeklok laten aflopen: die wil
+    // pauzeren, mag niet, en zet dan een herpoging klaar.
+    await n.stuur({ pause: true })
+    await n.stuur({ currentMa: 16000 })
+    const failSafeKlok = klokken[klokken.length - 1]
+    assert.ok(failSafeKlok, 'de fail-safe heeft geen klok gezet')
+
+    failSafeKlok.fn()
+    await new Promise(r => echteSet(r, 0))
+
+    const herpoging = klokken[klokken.length - 1]
+    assert.notStrictEqual(herpoging, failSafeKlok, 'er is geen herpoging klaargezet')
+
+    n.sluit()
+    assert.ok(gewist.includes(herpoging), 'de herpoging is niet gewist bij het sluiten')
+  } finally {
+    global.setTimeout = echteSet
+    global.clearTimeout = echteClear
+  }
+})
