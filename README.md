@@ -17,7 +17,7 @@ needing npm on Venus OS.
 | Node-RED | 3.0 or newer |
 | Node.js | 18 or newer |
 | Peblar | firmware 1.6 or newer, with the local REST API enabled |
-| Venus OS | only if you run this on a Victron GX and want VRM's Vehicle Integration to read the car's state of charge: **3.90-beta10 or newer**. The documented 3.70 applies to Victron's own EV Charging Station; a charger registered by this flow counts as third-party. |
+| Venus OS | only if you run this on a Victron GX and want VRM's Vehicle Integration to read the car's state of charge: **3.90-beta15 or newer**. The documented 3.70 applies to Victron's own EV Charging Station; a charger registered by this flow counts as third-party. |
 
 ## Nodes
 
