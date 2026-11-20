@@ -27,6 +27,7 @@ module.exports = function (RED) {
     const resource = RESOURCES[config.resource] ? config.resource : 'state'
     const intervalMs = (Number(config.intervalS) || 0) * 1000
     let timer = null
+    let eersteLezing = null
 
     if (!charger) {
       node.status({ fill: 'red', shape: 'ring', text: RED._('peblar-read.status.noCharger') })
@@ -86,12 +87,15 @@ module.exports = function (RED) {
         read({}, m => node.send(m), null)
       }, intervalMs)
       // Eén keer meteen, zodat de flow niet een heel interval lang niets weet.
-      setTimeout(() => read({}, m => node.send(m), null), 500).unref()
+      eersteLezing = setTimeout(() => read({}, m => node.send(m), null), 500)
     }
 
     node.on('close', function () {
       if (timer) clearInterval(timer)
+      // Anders leest een al opgeruimde node na een snelle redeploy nog één keer.
+      if (eersteLezing) clearTimeout(eersteLezing)
       timer = null
+      eersteLezing = null
     })
   }
 

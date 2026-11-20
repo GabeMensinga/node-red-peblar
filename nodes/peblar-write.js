@@ -206,6 +206,13 @@ module.exports = function (RED) {
     // vanuit een node die Node-RED al heeft opgeruimd. Daarom de klok hier bijhouden.
     let herpoging = null
 
+    function stopHerpoging () {
+      if (herpoging !== null) {
+        clearTimeout(herpoging)
+        herpoging = null
+      }
+    }
+
     function runFailSafe () {
       node.warn(RED._('peblar-write.warn.failSafe', {
         seconds: failSafe.timeoutMs / 1000,
@@ -281,6 +288,9 @@ module.exports = function (RED) {
           // ongewijzigd setpoint niet, en zou anders een half uur na zijn eigen
           // instructie door ons worden afgebroken.
           if (request.currentMa !== undefined) {
+            // Een vers setpoint maakt een klaarstaande fail-safe-herpoging achterhaald;
+            // die zou anders straks dit setpoint alsnog overschrijven.
+            stopHerpoging()
             if (FAIL_SAFE_VRIJ.includes(msg.topic)) failSafe.cancel()
             else failSafe.kick()
           }
@@ -296,10 +306,7 @@ module.exports = function (RED) {
 
     node.on('close', function () {
       failSafe.cancel()
-      if (herpoging !== null) {
-        clearTimeout(herpoging)
-        herpoging = null
-      }
+      stopHerpoging()
     })
 
     node.status({
