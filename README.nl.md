@@ -17,7 +17,7 @@ Venus OS.
 | Node-RED | 3.0 of nieuwer |
 | Node.js | 18 of nieuwer |
 | Peblar | firmware 1.6 of nieuwer, met de lokale REST API aan |
-| Venus OS | alleen als je dit op een Victron GX draait én wilt dat de Vehicle Integration van VRM de accustand uit de auto leest: **3.90-beta10 of nieuwer**. De gedocumenteerde 3.70 geldt voor de eigen EV Charging Station van Victron; een lader die deze flow aanmeldt telt als die van een ander merk. |
+| Venus OS | alleen als je dit op een Victron GX draait én wilt dat de Vehicle Integration van VRM de accustand uit de auto leest: **3.90-beta15 of nieuwer**. De gedocumenteerde 3.70 geldt voor de eigen EV Charging Station van Victron; een lader die deze flow aanmeldt telt als die van een ander merk. |
 
 ## Nodes
 
