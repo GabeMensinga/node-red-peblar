@@ -215,3 +215,35 @@ test('na het sluiten van de node staat er geen klok meer open', async () => {
     global.clearTimeout = echteClear
   }
 })
+
+test('een vers setpoint wist een klaarstaande fail-safe-herpoging', async () => {
+  // Regressietest. De herpoging bleef staan na een nieuw setpoint en schreef dan later
+  // alsnog de fail-safe-waarde over dat setpoint heen.
+  const echteSet = global.setTimeout
+  const echteClear = global.clearTimeout
+  const klokken = []
+  const gewist = []
+  global.setTimeout = (fn, ms) => {
+    const handle = { fn, ms, unref () { return handle } }
+    klokken.push(handle)
+    return handle
+  }
+  global.clearTimeout = (handle) => gewist.push(handle)
+
+  try {
+    const paal = nepPaal({ ChargeCurrentLimit: 16000 })
+    const n = bouw({ dryRun: false, maxPauses: 1, failSafeS: 60, failSafeMa: 0 }, paal)
+
+    await n.stuur({ pause: true })
+    await n.stuur({ currentMa: 16000 })
+    klokken[klokken.length - 1].fn()
+    await new Promise(r => echteSet(r, 0))
+    const herpoging = klokken[klokken.length - 1]
+
+    await n.stuur({ currentMa: 10000 })
+    assert.ok(gewist.includes(herpoging), 'de herpoging bleef staan na een nieuw setpoint')
+  } finally {
+    global.setTimeout = echteSet
+    global.clearTimeout = echteClear
+  }
+})
