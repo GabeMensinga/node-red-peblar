@@ -27,31 +27,18 @@ needing npm on Venus OS.
 | `peblar read` | `/evinterface` + `/meter`, normalised, or one raw endpoint. On a message and/or on an interval. |
 | `peblar write` | Charge current or `Force1Phase`, with clamping, a write threshold, a pause limit, dry run and a fail-safe. |
 
-## Before you start, on the charger
-
-1. Web interface → **Advanced settings** → turn the local REST API **on**.
-2. Set it to **ReadWrite** (otherwise every write returns 403).
-3. Copy the **64-character token**.
-
-The API lives at `http://<ip>/api/wlac/v1/`.
-
 ## Install
 
-From the Node-RED editor: **Menu → Manage palette → Install**, search for
-`node-red-contrib-peblar`.
-
-Restart Node-RED afterwards. The nodes then appear under **Peblar** in the palette.
-
-## Example
-
-**Import → Examples → node-red-contrib-peblar → peblar-basic**: state every 10 seconds,
-three buttons (max / 10 A / pause) into a write node in dry run, plus a catch node.
-
-## Keeping the token out of the flow
-
-Enter `${PEBLAR_TOKEN}` in the token field and the node reads that environment variable
-instead. If you simply type the token, Node-RED stores it encrypted in
-`flows_cred.json` — not in the flow export.
+1. From the Node-RED editor: **Menu → Manage palette → Install**, search for
+   `node-red-contrib-peblar`. Restart Node-RED afterwards; the nodes then appear under
+   **Peblar** in the palette.
+2. On the charger: web interface → **Advanced settings** → turn the local REST API
+   **on**, set it to **ReadWrite** (otherwise every write returns 403), and copy the
+   **64-character token**. The API lives at `http://<ip>/api/wlac/v1/`.
+3. In Node-RED: **Import → Examples → node-red-contrib-peblar → peblar-basic** — state
+   every 10 seconds, three buttons (max / 10 A / pause) into a write node in dry run,
+   plus a catch node. Open the `peblar-charger` node it comes with and fill in the
+   charger's IP address and the token from step 2; everything else is ready to deploy.
 
 ## Safety limits in the write node
 
@@ -74,6 +61,18 @@ All configurable, with these defaults:
   itself.
 - **Rate limiting**: the client stays within 5 requests/s (burst 10) and retries a 429
   once.
+
+## Load balancing / peak shaving
+
+Venus OS does not currently cap an installation's total power demand itself. An energy
+manager driving these nodes (DESS, or something you build on top) can request charge
+current without anything checking whether the connection can still take that alongside
+the rest of the load at the same time — the capacity of the grid connection can be
+exceeded as a result.
+
+For now, use the **built-in load balancing feature on the Peblar charger itself**,
+optionally with a connected **P1 port or another energy meter Peblar supports**, so peak
+protection happens on the charger instead of (only) in this flow.
 
 ## Reason codes
 

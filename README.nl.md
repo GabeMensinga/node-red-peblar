@@ -27,31 +27,18 @@ Venus OS.
 | `peblar lezen` | `/evinterface` + `/meter` genormaliseerd, of een ruw endpoint. Op een bericht en/of op een interval. |
 | `peblar schrijven` | laadstroom of `Force1Phase`, met afkappen, schrijfdrempel, pauzelimiet, dry-run en fail-safe. |
 
-## Vooraf, op de paal
-
-1. Webinterface → **Geavanceerde instellingen** → lokale REST API **aanzetten**.
-2. Zet hem op **ReadWrite** (anders geeft elke schrijfactie 403).
-3. Kopieer het **token** van 64 tekens.
-
-De API zit op `http://<ip>/api/wlac/v1/`.
-
 ## Installeren
 
-Vanuit de Node-RED-editor: **Menu → Manage palette → Install**, zoek op
-`node-red-contrib-peblar`.
-
-Herstart Node-RED daarna. De nodes staan dan onder **Peblar** in het palet.
-
-## Voorbeeld
-
-**Import → Examples → node-red-contrib-peblar → peblar-basic**: status elke 10 seconden,
-drie knoppen (max / 10 A / pauze) naar een schrijf-node in dry-run, plus een catch-node.
-
-## Token buiten de flow houden
-
-Vul in het tokenveld `${PEBLAR_TOKEN}` in; de node leest dan die omgevingsvariabele.
-Vul je het token gewoon in, dan bewaart Node-RED het versleuteld in `flows_cred.json` —
-niet in de flow-export.
+1. Vanuit de Node-RED-editor: **Menu → Manage palette → Install**, zoek op
+   `node-red-contrib-peblar`. Herstart Node-RED daarna; de nodes staan dan onder
+   **Peblar** in het palet.
+2. Op de paal: webinterface → **Geavanceerde instellingen** → lokale REST API
+   **aanzetten**, zet hem op **ReadWrite** (anders geeft elke schrijfactie 403), en
+   kopieer het **token** van 64 tekens. De API zit op `http://<ip>/api/wlac/v1/`.
+3. In Node-RED: **Import → Examples → node-red-contrib-peblar → peblar-basic** — status
+   elke 10 seconden, drie knoppen (max / 10 A / pauze) naar een schrijf-node in dry-run,
+   plus een catch-node. Open de meegeleverde `peblar-charger`-node en vul het IP-adres
+   van de paal en het token uit stap 2 in; de rest staat al klaar om te deployen.
 
 ## Veiligheidsgrenzen in de schrijf-node
 
@@ -73,6 +60,19 @@ Allemaal instelbaar, met deze standaarden:
   stil: daar stuurt een energiemanager die boven de node gaat en zichzelf bewaakt.
 - **Snelheidsbegrenzing**: de client houdt zich aan 5 verzoeken/s (piek 10) en probeert
   een 429 één keer opnieuw.
+
+## Load balancing / piekbeveiliging
+
+Venus OS begrenst de totale stroomvraag van een installatie op dit moment niet zelf.
+Een energiemanager die deze nodes aanstuurt (DESS, of iets dat je er zelf op bouwt) kan
+dus laadstroom opvragen zonder dat er iets controleert of de aansluiting dat gelijktijdig
+met de rest van het verbruik nog aankan — de capaciteit van de aansluiting kan daardoor
+overschreden worden.
+
+Gebruik daarom voorlopig de **ingebouwde load balancing-functie op de Peblar-paal
+zelf**, eventueel met een aangesloten **P1-poort of andere door Peblar ondersteunde
+energiemeter**, zodat de piekbeveiliging op de paal gebeurt en niet (alleen) in deze
+flow.
 
 ## Redencodes
 
