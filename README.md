@@ -5,7 +5,7 @@ read its state, set the charge current, with the limits Peblar itself prescribes
 between.
 
 No runtime dependencies — only Node's own `http`/`https`. That is deliberate: it makes
-installing on a Victron Cerbo GX a matter of copying a folder and restarting, without
+installing on a Victron GX device a matter of copying a folder and restarting, without
 needing npm on Venus OS.
 
 *[Nederlandse versie van deze pagina](README.nl.md).*
@@ -17,7 +17,7 @@ needing npm on Venus OS.
 | Node-RED | 3.0 or newer |
 | Node.js | 18 or newer |
 | Peblar | firmware 1.6 or newer, with the local REST API enabled |
-| Venus OS | only if you run this on a Victron GX and want VRM's Vehicle Integration to read the car's state of charge: **3.90-beta10 or newer**. The documented 3.70 applies to Victron's own EV Charging Station; a charger registered by this flow counts as third-party. |
+| Venus OS | only if you run this on a Victron GX and want VRM's Vehicle Integration to read the car's state of charge: **3.90 or newer**. |
 
 ## Nodes
 
@@ -39,13 +39,6 @@ The API lives at `http://<ip>/api/wlac/v1/`.
 
 From the Node-RED editor: **Menu → Manage palette → Install**, search for
 `node-red-contrib-peblar`.
-
-Or from the command line:
-
-```sh
-cd ~/.node-red
-npm install node-red-contrib-peblar
-```
 
 Restart Node-RED afterwards. The nodes then appear under **Peblar** in the palette.
 
@@ -152,14 +145,15 @@ separate route:
 Without one of these, read the setup as *"a controllable charger for Dynamic ESS"*,
 not as *"planned EV charging"*.
 
-## On a Victron Cerbo GX (Venus OS)
+## On a Victron GX device (Venus OS)
 
-Node-RED on Venus OS reads nodes from `/data/home/nodered/.node-red`, and npm is
-available on recent versions:
+This covers any GX device — Cerbo GX, Ekrano GX, Venus GX, or the GX built into a Multi
+RS or Cerbo FX — since they all run Venus OS. Node-RED on Venus OS reads nodes from
+`/data/home/nodered/.node-red`, and npm is available on recent versions:
 
 ```sh
-ssh root@<cerbo> 'cd /data/home/nodered/.node-red && npm install node-red-contrib-peblar'
-ssh root@<cerbo> 'svc -t /service/node-red-venus'
+ssh root@<gx-device> 'cd /data/home/nodered/.node-red && npm install node-red-contrib-peblar'
+ssh root@<gx-device> 'svc -t /service/node-red-venus'
 ```
 
 Node-RED only loads node code **at startup** — clicking *Deploy* refreshes your flows,
@@ -188,7 +182,7 @@ welcome; `npm test` checks that every language has exactly the same keys.
 ```sh
 npm test            # 45 tests against a fake Peblar on localhost, no charger needed
 npm run flow        # rebuild examples/peblar-vrm-dess.json from flow/
-npm run deploy      # rsync to a Cerbo and restart Node-RED (host in $CERBO_HOST)
+npm run deploy      # rsync to a GX device and restart Node-RED (host in $CERBO_HOST)
 ```
 
 ## Sources

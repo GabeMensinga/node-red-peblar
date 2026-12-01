@@ -5,7 +5,7 @@ status lezen en laadstroom schrijven, met de grenzen die Peblar zelf voorschrijf
 ertussen.
 
 Geen runtime-dependencies — alleen Node's eigen `http`/`https`. Dat is met opzet: zo is
-installeren op een Victron Cerbo GX een map kopiëren en herstarten, zonder npm op
+installeren op een Victron GX-device een map kopiëren en herstarten, zonder npm op
 Venus OS.
 
 *[English version of this page](README.md).*
@@ -17,7 +17,7 @@ Venus OS.
 | Node-RED | 3.0 of nieuwer |
 | Node.js | 18 of nieuwer |
 | Peblar | firmware 1.6 of nieuwer, met de lokale REST API aan |
-| Venus OS | alleen als je dit op een Victron GX draait én wilt dat de Vehicle Integration van VRM de accustand uit de auto leest: **3.90-beta10 of nieuwer**. De gedocumenteerde 3.70 geldt voor de eigen EV Charging Station van Victron; een lader die deze flow aanmeldt telt als die van een ander merk. |
+| Venus OS | alleen als je dit op een Victron GX draait én wilt dat de Vehicle Integration van VRM de accustand uit de auto leest: **3.90 of nieuwer**. |
 
 ## Nodes
 
@@ -39,13 +39,6 @@ De API zit op `http://<ip>/api/wlac/v1/`.
 
 Vanuit de Node-RED-editor: **Menu → Manage palette → Install**, zoek op
 `node-red-contrib-peblar`.
-
-Of vanaf de opdrachtregel:
-
-```sh
-cd ~/.node-red
-npm install node-red-contrib-peblar
-```
 
 Herstart Node-RED daarna. De nodes staan dan onder **Peblar** in het palet.
 
@@ -147,14 +140,16 @@ doel, en een tijdstip. Die moeten uit de auto komen, langs een eigen weg:
 Zonder een van deze drie is dit *"een aanstuurbare laadpaal voor Dynamic ESS"*, niet
 *"gepland laden"*.
 
-## Op een Victron Cerbo GX (Venus OS)
+## Op een Victron GX-device (Venus OS)
 
-Node-RED op Venus OS leest nodes uit `/data/home/nodered/.node-red`, en op recente
-versies is npm aanwezig:
+Dit geldt voor elk GX-device — Cerbo GX, Ekrano GX, Venus GX, of de GX die in een
+Multi RS of Cerbo FX is ingebouwd — want ze draaien allemaal Venus OS. Node-RED op
+Venus OS leest nodes uit `/data/home/nodered/.node-red`, en op recente versies is npm
+aanwezig:
 
 ```sh
-ssh root@<cerbo> 'cd /data/home/nodered/.node-red && npm install node-red-contrib-peblar'
-ssh root@<cerbo> 'svc -t /service/node-red-venus'
+ssh root@<gx-device> 'cd /data/home/nodered/.node-red && npm install node-red-contrib-peblar'
+ssh root@<gx-device> 'svc -t /service/node-red-venus'
 ```
 
 Node-RED laadt de code van een node **alleen bij het opstarten** — op *Deploy* klikken
@@ -181,7 +176,7 @@ dezelfde sleutels heeft.
 ```sh
 npm test            # 45 tests tegen een nep-Peblar op localhost, geen paal nodig
 npm run flow        # examples/peblar-vrm-dess.json opnieuw bouwen uit flow/
-npm run deploy      # naar een Cerbo kopiëren en Node-RED herstarten ($CERBO_HOST)
+npm run deploy      # naar een GX-device kopiëren en Node-RED herstarten ($CERBO_HOST)
 ```
 
 ## Bronnen
