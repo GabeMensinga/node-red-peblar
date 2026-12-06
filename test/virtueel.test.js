@@ -19,9 +19,7 @@ const path = require('node:path')
 const flowJson = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'examples', 'peblar-vrm-dess.json'), 'utf8'))
 
-const nodeDef = flowJson.find(n => n.type === 'function' && n.name === 'Peblar -> virtuele lader')
-assert.ok(nodeDef, 'functienode "Peblar -> virtuele lader" staat niet in de gebouwde flow')
-const virtueel = new Function('msg', 'node', 'flow', 'context', nodeDef.func)
+const virtueel = require('../lib/dess').laad('peblar_naar_virtueel')
 
 // De modus-id's uit de systeembeschrijving halen, niet overtypen.
 const ombc = flowJson.find(n => n.type === 's2-ombc-config')

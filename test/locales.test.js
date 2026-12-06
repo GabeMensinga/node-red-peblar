@@ -12,7 +12,7 @@ const fs = require('node:fs')
 
 const NODES_DIR = path.join(__dirname, '..', 'nodes')
 const LOCALES_DIR = path.join(NODES_DIR, 'locales')
-const NODE_NAMES = ['peblar-charger', 'peblar-read', 'peblar-write']
+const NODE_NAMES = ['peblar-charger', 'peblar-read', 'peblar-write', 'peblar-dess']
 const TALEN = fs.readdirSync(LOCALES_DIR).filter(naam =>
   fs.statSync(path.join(LOCALES_DIR, naam)).isDirectory())
 
@@ -116,5 +116,15 @@ test('elke redencode heeft een zin in de catalogus', () => {
   for (const code of codes) {
     assert.ok(bestaat('en-US', 'peblar-write', 'peblar-write.reason.' + code),
       `redencode ${code} heeft geen zin in en-US/peblar-write.json`)
+  }
+})
+
+test('peblar-dess draagt dezelfde peblar-write-teksten als peblar-write zelf', () => {
+  // lib/writer.js meldt met peblar-write.*-sleutels, ook vanuit peblar-dess; Node-RED
+  // zoekt vertalingen per node-bestand, dus de dess-catalogus heeft een kopie nodig.
+  for (const taal of TALEN) {
+    const lees = (n) => JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, taal, n + '.json'), 'utf8'))
+    assert.deepStrictEqual(lees('peblar-dess')['peblar-write'], lees('peblar-write')['peblar-write'],
+      taal + ': kopieer de peblar-write-sectie opnieuw naar peblar-dess.json')
   }
 })

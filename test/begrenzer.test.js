@@ -14,8 +14,7 @@ const assert = require('node:assert')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const code = fs.readFileSync(path.join(__dirname, '..', 'flow', 'fn_begrenzer.js'), 'utf8')
-const begrenzer = new Function('msg', 'node', 'flow', 'context', code)
+const begrenzer = require('../lib/dess').laad('begrenzer')
 
 function omgeving (flowWaarden) {
   const flowOpslag = new Map(Object.entries(flowWaarden || {}))

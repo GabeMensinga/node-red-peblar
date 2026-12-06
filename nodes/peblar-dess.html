@@ -1,0 +1,112 @@
+<script type="text/javascript">
+  (function () {
+    const def = {
+      category: 'Peblar',
+      color: '#8ec5e8',
+      defaults: {
+        name: { value: '' },
+        charger: { value: '', type: 'peblar-charger', required: true },
+        dryRun: { value: true },
+        intervalS: { value: 10, validate: RED.validators.number() },
+        writeThresholdMa: { value: 500, validate: RED.validators.number() },
+        minStartMa: { value: 6000, validate: RED.validators.number() },
+        maxPauses: { value: 3, validate: RED.validators.number() },
+        pauseWindowMin: { value: 10, validate: RED.validators.number() },
+        failSafeS: { value: 900, validate: RED.validators.number() },
+        failSafeMa: { value: 0, validate: RED.validators.number() },
+        hartslagS: { value: 300, validate: RED.validators.number() },
+        vensterBestand: { value: '' }
+      },
+      inputs: 1,
+      outputs: 3,
+      outputLabels: function (i) {
+        return def._(['peblar-dess.output.virtual', 'peblar-dess.output.s2', 'peblar-dess.output.report'][i])
+      },
+      icon: 'font-awesome/fa-car',
+      label: function () { return this.name || 'peblar dess' },
+      paletteLabel: function () { return def._('peblar-dess.palette') }
+    }
+    RED.nodes.registerType('peblar-dess', def)
+  })()
+</script>
+
+<script type="text/html" data-template-name="peblar-dess">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> <span data-i18n="peblar-dess.label.name"></span></label>
+    <input type="text" id="node-input-name">
+  </div>
+  <div class="form-row">
+    <label for="node-input-charger"><i class="fa fa-plug"></i> <span data-i18n="peblar-dess.label.charger"></span></label>
+    <input type="text" id="node-input-charger">
+  </div>
+  <div class="form-row">
+    <label for="node-input-dryRun" style="width:auto">
+      <input type="checkbox" id="node-input-dryRun" style="width:auto;vertical-align:top">
+      <span data-i18n="peblar-dess.label.dryRun"></span>
+    </label>
+  </div>
+  <div class="form-row">
+    <label for="node-input-intervalS"><i class="fa fa-refresh"></i> <span data-i18n="peblar-dess.label.interval"></span></label>
+    <input type="number" id="node-input-intervalS" style="width:80px"> s
+  </div>
+  <hr>
+  <div class="form-row">
+    <label for="node-input-minStartMa"><i class="fa fa-play"></i> <span data-i18n="peblar-dess.label.minStart"></span></label>
+    <input type="number" id="node-input-minStartMa" step="500" style="width:100px"> mA
+  </div>
+  <div class="form-row">
+    <label for="node-input-writeThresholdMa"><i class="fa fa-arrows-v"></i> <span data-i18n="peblar-dess.label.writeThreshold"></span></label>
+    <input type="number" id="node-input-writeThresholdMa" step="100" style="width:100px"> mA
+  </div>
+  <div class="form-row">
+    <label for="node-input-maxPauses"><i class="fa fa-pause"></i> <span data-i18n="peblar-dess.label.maxPauses"></span></label>
+    <input type="number" id="node-input-maxPauses" style="width:60px">
+    <span data-i18n="peblar-dess.unit.per"></span>
+    <input type="number" id="node-input-pauseWindowMin" style="width:60px"> min
+  </div>
+  <div class="form-row">
+    <label for="node-input-failSafeS"><i class="fa fa-life-ring"></i> <span data-i18n="peblar-dess.label.failSafeAfter"></span></label>
+    <input type="number" id="node-input-failSafeS" style="width:80px"> s,
+    <input type="number" id="node-input-failSafeMa" step="500" style="width:90px"> mA
+  </div>
+  <div class="form-row">
+    <label for="node-input-hartslagS"><i class="fa fa-heartbeat"></i> <span data-i18n="peblar-dess.label.heartbeat"></span></label>
+    <input type="number" id="node-input-hartslagS" style="width:80px"> s
+  </div>
+  <div class="form-row">
+    <label for="node-input-vensterBestand"><i class="fa fa-file-o"></i> <span data-i18n="peblar-dess.label.windowFile"></span></label>
+    <input type="text" id="node-input-vensterBestand" data-i18n="[placeholder]peblar-dess.placeholder.windowFile">
+  </div>
+</script>
+
+<script type="text/html" data-help-name="peblar-dess">
+  <p>The whole Victron VRM / Dynamic ESS control of a Peblar in one node. It reads the
+  charger, feeds the virtual EV charger, turns S2 instructions and manual control from
+  VRM into a charge current, runs scheduled charging, and writes with the same limits as
+  <code>peblar write</code>.</p>
+
+  <h3>Inputs</h3>
+  <p>Wire these straight into the node; it recognises them by their shape:</p>
+  <ul>
+    <li>output 2 of the <code>victron-virtual</code> EV charger (VRM control, topic <code>/Mode</code>, <code>/StartStop</code>, ...)</li>
+    <li>output 3 of the <code>victron-virtual</code> EV charger (S2 traffic carrying a <code>cemId</code>)</li>
+    <li>output 1 of <code>s2-ombc</code> (topic <code>ModeInstruction</code> / <code>ModeRequest</code>)</li>
+  </ul>
+  <p>Two sources have no recognisable shape and need <code>msg.rol</code> set by a change node:</p>
+  <ul>
+    <li><code>rol = "vrm-modus"</code>: the <code>/Mode</code> of the virtual charger, read with a <code>victron-input-evcharger</code> node</li>
+    <li><code>rol = "venster"</code>: the time-window switch (0/1/2), or <code>{ actief: false }</code></li>
+  </ul>
+
+  <h3>Outputs</h3>
+  <ol>
+    <li>to the <code>victron-virtual</code> EV charger: measurements and status</li>
+    <li>to <code>s2-ombc</code>: the active mode and confirmations</li>
+    <li>report: what was written and why (for a debug node)</li>
+  </ol>
+
+  <h3>Details</h3>
+  <p><b>Dry run</b> is on by default: nothing is written until you turn it off.</p>
+  <p>The chosen time window is saved to a file (default
+  <code>&lt;userDir&gt;/peblar-state/venster.json</code>) so it survives a restart.</p>
+</script>

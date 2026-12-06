@@ -1,0 +1,102 @@
+{
+  "peblar-dess": {
+    "palette": "peblar dess",
+    "label": {
+      "name": "Name",
+      "charger": "Charger",
+      "dryRun": "Dry run (write nothing for real)",
+      "interval": "Read every",
+      "minStart": "Start threshold",
+      "writeThreshold": "Write threshold",
+      "maxPauses": "Max. pauses",
+      "failSafeAfter": "Fail-safe after",
+      "heartbeat": "Heartbeat every",
+      "windowFile": "Window file"
+    },
+    "placeholder": {
+      "windowFile": "<userDir>/peblar-state/venster.json"
+    },
+    "unit": {
+      "per": "per"
+    },
+    "output": {
+      "virtual": "virtual EV charger",
+      "s2": "s2-ombc",
+      "report": "report"
+    },
+    "status": {
+      "noCharger": "no charger selected",
+      "ready": "ready",
+      "dryRun": "dry run"
+    },
+    "warn": {
+      "saveFailed": "could not save the window choice: __error__",
+      "restoreFailed": "could not read the saved window choice: __error__"
+    }
+  },
+  "peblar-write": {
+    "palette": "peblar write",
+    "label": {
+      "name": "Name",
+      "charger": "Charger",
+      "writes": "Writes",
+      "numberIs": "Number is",
+      "dryRun": "Dry run (write nothing for real)",
+      "maxCurrent": "Max. current",
+      "minStart": "Start threshold",
+      "writeThreshold": "Write threshold",
+      "maxPauses": "Max. pauses",
+      "failSafeAfter": "Fail-safe after",
+      "fallbackValue": "Fallback value",
+      "nodeCurrent": "current",
+      "nodePhase": "1 phase"
+    },
+    "placeholder": {
+      "name": "set charge current"
+    },
+    "action": {
+      "current": "charge current"
+    },
+    "unit": {
+      "per": "per",
+      "min": "min",
+      "sIdle": "s of silence"
+    },
+    "hint": {
+      "fromCharger": "(0 = from the charger config)",
+      "off": "(0 = off)"
+    },
+    "status": {
+      "noCharger": "no charger selected",
+      "ready": "ready",
+      "dryRun": "dry run",
+      "dryRunPrefix": "dry run ",
+      "failSafePrefix": "fail-safe ",
+      "phase1": " · 1 phase",
+      "phase3": " · 3 phases",
+      "badPayload": "payload",
+      "error": "error"
+    },
+    "reason": {
+      "written": "written",
+      "belowThreshold": "difference with __previousMa__ mA is under the threshold of __thresholdMa__ mA",
+      "pauseLimit": "pause limit reached (__maxPauses__ per __windowMin__ min) — room again in __retryAfterS__ s",
+      "dryRun": "dry run: would write __targetMa__ mA (now __previousMa__ mA)",
+      "dryRunForce1Phase": "dry run: would write Force1Phase=__enabled__",
+      "andPhase1": " and switch to single phase",
+      "andPhase3": " and switch to three phases",
+      "clampedToMax": "clamped to the installation limit of __maxMa__ mA",
+      "belowStartCurrent": "__requestedMa__ mA is below the start threshold of __minStartMa__ mA — pause",
+      "negativeAsPause": "negative request read as a pause"
+    },
+    "warn": {
+      "failSafe": "fail-safe: no setpoint for __seconds__ s — falling back to __fallbackMa__ mA"
+    },
+    "error": {
+      "badPayload": "payload not understood: __payload__",
+      "badPayloadType": "payload not understood, of type __type__",
+      "missingField": "payload has no currentLimitMa, currentA, pause or force1Phase",
+      "failSafe": "fail-safe failed: __message__"
+    }
+  }
+}

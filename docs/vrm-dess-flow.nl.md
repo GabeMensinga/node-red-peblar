@@ -55,6 +55,27 @@ Het nummer komt uit `package.json`. In Node-RED zie je het terug onder
 **Menu → Manage palette → Nodes**; handig om te controleren of de nieuwe versie
 echt geladen is na een herstart.
 
+## Overstappen van 0.2 naar 0.3
+
+Tot en met 0.2 stond de aansturing als function-nodes in de flow, en moest je bij elke
+verbetering de flow opnieuw importeren. Vanaf 0.3 zit die logica in de node
+`peblar dess`, en werkt een update via de palette manager hem bij. Daarvoor moet je de
+flow **nog één keer** importeren:
+
+1. Werk het pakket bij (palette manager, of `npm run deploy`) en herstart Node-RED.
+2. *Import* de nieuwe `peblar-vrm-dess.json`. Node-RED meldt dat er nodes al bestaan:
+   kies **Replace**, nooit *Import copy*. De virtuele lader staat op D-Bus als
+   `virtual_<node-id>`; met een kopie krijgt hij een nieuwe id, dus een nieuw
+   device-instance, en dan wijzen VRM en Dynamic ESS stil naar de oude lader.
+3. Verwijder de oude function-nodes, injects en de `peblar read`/`peblar write`-nodes
+   uit de tab als die zijn blijven staan, en vul zo nodig het token van de laadpaal
+   opnieuw in.
+4. Deploy. Haal de flow niet eerst weg met een herstart ertussen: bij het opstarten
+   ruimt victron-virtual de instance-reservering op van virtuele apparaten die niet
+   meer bestaan.
+
+De bewaarde vensterkeuze (`/data/peblar-state/venster.json`) blijft gewoon werken.
+
 ## De voorbeeldflow aanpassen voor je eigen installatie
 
 `peblar-vrm-dess` zet de Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS, met
@@ -68,7 +89,8 @@ gepland laden binnen een gekozen tijdsblok. Vier dingen zijn installatie-specifi
 - **Max. stroom en aantal fasen**: 16000 mA voor een 11 kW Peblar, 32000 voor 22 kW. Die
   bepalen ook het vermogensbereik van de OMBC-modi in `flow/build.py` - pas het daar aan
   en genereer de flow opnieuw, anders vertelt de resourcemanager de CEM iets onwaars.
-- **De tijdsblokken** en de naam van de virtuele schakelaar bij Gepland laden.
+- **De naam van de virtuele schakelaar** bij Gepland laden. De tijdsblokken zelf staan
+  in `lib/dess/venster.js` (en als labels in `flow/build.py`); houd die gelijk.
 
 ## Eenfasig en driefasig
 
@@ -102,7 +124,7 @@ ongoing, a switch-over from 3 to 1 phase is done automatically by the charger."*
 
 **Niet elke Peblar kan fasen wisselen**, en de API negeert `Force1Phase` dan
 *stilzwijgend*. Dat is niet onschuldig: de energiemanager plant dan 1380–3680 W in
-terwijl er driefasig geladen wordt, dus drie keer zoveel. De leesnode controleert
+terwijl er driefasig geladen wordt, dus drie keer zoveel. `peblar dess` controleert
 daarom na hoeveel fasen er werkelijk stroom voeren en waarschuwt als dat niet klopt.
 Komt die waarschuwing, bouw dan met `PEBLAR_EENFASIG=0`; de eenfasige modi worden dan
 niet meer aangeboden.

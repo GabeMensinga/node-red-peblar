@@ -67,32 +67,39 @@ test('groepen overlappen niet en omsluiten hun nodes', () => {
   }
 })
 
-test('alles wat naar de paal schrijft gaat eerst langs de begrenzer', () => {
-  const schrijvers = flow.filter(n => (n.wires || []).some(uit => uit.includes('peblar_write')))
-  assert.deepStrictEqual(schrijvers.map(n => n.id), ['fn_begrenzer'],
-    'alleen de begrenzer mag de schrijf-node voeden, anders omzeilt een stuurder het bereik van de paal')
+test('in de flow schrijft alleen peblar-dess naar de paal', () => {
+  // De begrenzer zit in peblar-dess (lib/dess); een losse schrijf-node of function-node
+  // in de flow zou daar omheen kunnen.
+  assert.deepStrictEqual(flow.filter(n => n.type === 'peblar-write' || n.type === 'function').map(n => n.id), [])
+  assert.strictEqual(flow.filter(n => n.type === 'peblar-dess').length, 1)
 })
 
-test('de drie stuurders komen allemaal bij de begrenzer uit', () => {
-  const viaLink = perId.get('lk_in_laadvraag').links
-  const bronnen = flow
-    .filter(n => (n.wires || []).some(uit => uit.includes('fn_begrenzer')) || viaLink.includes(n.id))
-    .map(n => n.id)
-  for (const stuurder of ['fn_handbediening', 'fn_modus_s2']) {
-    assert.ok(bronnen.includes(stuurder), `${stuurder} loopt niet via de begrenzer`)
-  }
-  assert.ok(bronnen.includes('lk_out_venster'), 'het tijdsblok loopt niet via de begrenzer')
+test('alle stuurders en terugkoppelingen komen bij peblar-dess uit', () => {
+  const voedt = (id, uitgang) => perId.get(id).wires[uitgang].includes('peblar_dess')
+  assert.ok(voedt('virtual_evcs', 1), 'handbediening uit VRM komt niet aan')
+  assert.ok(voedt('virtual_evcs', 2), 'S2-verkeer (cemId) komt niet aan')
+  assert.ok(voedt('s2_ombc', 0), 'S2-instructies komen niet aan')
+  assert.ok(voedt('chg_venster', 0), 'het tijdsblok komt niet aan')
+  assert.ok(voedt('chg_modus', 0), 'de VRM-modus komt niet aan')
+  const dess = perId.get('peblar_dess')
+  assert.deepStrictEqual(dess.wires[0], ['virtual_evcs'])
+  assert.deepStrictEqual(dess.wires[1], ['s2_ombc'])
 })
 
-test('elke aangeboden modus kan de flow ook echt uitvoeren', () => {
-  // Deze richting is de gevaarlijke: bieden we een modus aan die de vertaalnode niet
-  // kent, dan stuurt de energiemanager een instructie waar niets mee gebeurt.
-  // Andersom mag wel - met PEBLAR_EENFASIG=0 kent de code modi die niet worden
-  // aangeboden, en die tak wordt dan simpelweg nooit bereikt.
+test('de Victron-nodes houden hun vaste id', () => {
+  // victron-virtual staat op D-Bus als virtual_<node-id>; een andere id is een andere lader.
+  assert.strictEqual(perId.get('virtual_evcs').type, 'victron-virtual')
+  assert.strictEqual(perId.get('sw_venster').type, 'victron-virtual-switch')
+})
+
+test('elke aangeboden modus kan peblar-dess ook echt uitvoeren', () => {
+  // Deze richting is de gevaarlijke: bieden we een modus aan die de code niet kent,
+  // dan stuurt de energiemanager een instructie waar niets mee gebeurt.
+  const { bron, NAMEN } = require('../lib/dess')
   const ids = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes.map(m => m.id)
-  const code = flow.filter(n => n.type === 'function').map(n => String(n.func)).join('\n')
+  const code = NAMEN.map(n => bron(n)).join('\n')
   for (const id of ids) {
-    assert.ok(code.includes(id), `modus ${id} wordt aangeboden maar komt in geen enkele functienode voor`)
+    assert.ok(code.includes(id), `modus ${id} wordt aangeboden maar komt in lib/dess niet voor`)
   }
 })
 

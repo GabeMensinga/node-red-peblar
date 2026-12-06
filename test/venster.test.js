@@ -19,9 +19,7 @@ const path = require('node:path')
 const flowJson = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'examples', 'peblar-vrm-dess.json'), 'utf8'))
 
-const node = flowJson.find(n => n.type === 'function' && n.name === 'Venster -> Peblar')
-assert.ok(node, 'functienode "Venster -> Peblar" staat niet in de gebouwde flow')
-const venster = new Function('msg', 'node', 'flow', 'context', node.func)
+const venster = require('../lib/dess').laad('venster')
 
 const INGEPLAND = 2
 const AUTO = 1
