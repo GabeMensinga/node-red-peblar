@@ -62,6 +62,8 @@ module.exports = function (RED) {
 
     node.on('close', function () {
       node.invalidateEvInterface()
+      // Een 429-herhaling die nog wacht mag na een redeploy niet alsnog schrijven.
+      node.client.closed = true
     })
   }
 
@@ -78,8 +80,9 @@ module.exports = function (RED) {
       res.json({ ok: false, error: RED._('peblar-charger.test.notDeployed') })
       return
     }
+    // /health werkt ook zonder (geldig) token; /system niet. Zo test de knop ook het token.
     node.client.health()
-      .then(health => res.json({ ok: true, health }))
+      .then(health => node.client.system().then(() => res.json({ ok: true, health })))
       .catch(err => res.json({ ok: false, error: err.message, kind: err.kind }))
   })
 }

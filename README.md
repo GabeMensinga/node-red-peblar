@@ -18,6 +18,7 @@ needing npm on Venus OS.
 | Node.js | 18 or newer |
 | Peblar | firmware 1.6 or newer, with the local REST API enabled |
 | Venus OS | only if you run this on a Victron GX and want VRM's Vehicle Integration to read the car's state of charge: **3.90 or newer**. |
+| `@victronenergy/node-red-contrib-victron` | only for the VRM/DESS example flow: **1.7.32 or newer** (EV charger charging control and S2 on the virtual EV charger). Older Venus OS images ship an older version. |
 
 ## Nodes
 
@@ -84,7 +85,7 @@ in plain language and follows the language Node-RED runs in. Next to it sits
 | --- | --- |
 | `written` | The charger was written to. |
 | `belowThreshold` | The difference was under the write threshold. |
-| `pauseLimit` | The pause limit was reached; see `retryAfterS`. |
+| `pauseLimit` | The pause limit was reached; see `retryAfterS`. The charger drops to the start current meanwhile (`fallbackMa`) and the pause is retried once there is room. |
 | `dryRun` | Dry run is on, so nothing was written. |
 
 `adjustReasonCode` says what happened to the requested value before that:
@@ -179,7 +180,7 @@ welcome; `npm test` checks that every language has exactly the same keys.
 ## Development
 
 ```sh
-npm test            # 126 tests against a fake Peblar on localhost, no charger needed
+npm test            # 128 tests against a fake Peblar on localhost, no charger needed
 npm run flow        # rebuild examples/peblar-vrm-dess.json from flow/
 npm run deploy      # rsync to a GX device and restart Node-RED (host in $CERBO_HOST)
 ```

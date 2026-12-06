@@ -83,9 +83,18 @@ module.exports = function (RED) {
     })
 
     if (intervalMs > 0) {
-      timer = setInterval(() => {
-        read({}, m => node.send(m), null)
-      }, intervalMs)
+      // Loopt de vorige lezing nog (time-out >= interval), dan deze tik overslaan in
+      // plaats van verzoeken op te stapelen.
+      let bezig = false
+      const tik = () => {
+        if (bezig) return
+        bezig = true
+        read({}, m => node.send(m), (err) => {
+          bezig = false
+          if (err) node.error(err, {}) // naar de catch-node, zoals eerder
+        })
+      }
+      timer = setInterval(tik, intervalMs)
       // Eén keer meteen, zodat de flow niet een heel interval lang niets weet.
       eersteLezing = setTimeout(() => read({}, m => node.send(m), null), 500)
     }

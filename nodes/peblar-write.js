@@ -174,7 +174,14 @@ module.exports = function (RED) {
             retryAfterS: pauseLimiter.retryAfterS()
           })
           report.retryAfterS = pauseLimiter.retryAfterS()
-          return report
+          // Pauzeren mag nu niet: dan zo laag mogelijk laden in plaats van op de oude
+          // stroom door te gaan. De pauze zelf volgt via de herpoging in de input-handler.
+          if (dryRun || previousMa === null || previousMa <= minStartMa) return report
+          return charger.client.patchEvInterface({ chargeCurrentLimitMa: minStartMa }).then(() => {
+            charger.invalidateEvInterface()
+            report.fallbackMa = minStartMa
+            return report
+          })
         }
 
         if (dryRun) {
@@ -317,6 +324,15 @@ module.exports = function (RED) {
             stopHerpoging()
             if (FAIL_SAFE_VRIJ.includes(msg.topic)) failSafe.cancel()
             else failSafe.kick()
+            // Geweigerde pauze: opnieuw proberen zodra de limiet ruimte heeft, anders
+            // blijft de paal laden terwijl de stuurder (bv. DESS, die niet herhaalt) pauze vroeg.
+            if (report && report.reasonCode === 'pauseLimit') {
+              herpoging = setTimeout(() => {
+                herpoging = null
+                node.receive(msg)
+              }, (report.retryAfterS + 1) * 1000)
+              if (herpoging && typeof herpoging.unref === 'function') herpoging.unref()
+            }
           }
           send(Object.assign({}, msg, { payload: report }))
           if (done) done()
