@@ -79,6 +79,7 @@ test('een leesfout meldt de lader als niet verbonden', () => {
   const { engine, uit } = bouw()
   engine.leesfout()
   assert.strictEqual(uit.virtueel[0].payload['/Connected'], 0)
+  assert.ok(!('/Status' in uit.virtueel[0].payload), 'status 0 zou een lopende laadsessie in VRM splitsen')
 })
 
 test('een vensterkeuze wordt bewaard en stuurt de paal in Gepland laden', async () => {
