@@ -76,6 +76,15 @@ flow **nog één keer** importeren:
 
 De bewaarde vensterkeuze (`/data/peblar-state/venster.json`) blijft gewoon werken.
 
+### "MessageType not yet implemented in EMS"
+
+Zie je bij de S2-resourcemanager `CEM rejection: PERMANENT_ERROR` met die tekst, dan
+weigert Dynamic ESS de `InstructionStatusUpdate` die de S2-nodes na elke instructie
+sturen: dat berichttype kent hij (nog) niet. Het is onschuldig, de instructies zelf
+komen gewoon aan. Wil je de melding kwijt, vink dan in de config *S2 RM Peblar
+EV-lader* onder *Advanced* **Skip instruction status updates** aan. In de voorbeeldflow
+staat hij bewust uit: een andere energiemanager kan die berichten wel gebruiken.
+
 ## De voorbeeldflow aanpassen voor je eigen installatie
 
 `peblar-vrm-dess` zet de Peblar als aanstuurbare laadpaal in VRM en Dynamic ESS, met
