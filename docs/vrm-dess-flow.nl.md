@@ -81,9 +81,15 @@ De bewaarde vensterkeuze (`/data/peblar-state/venster.json`) blijft gewoon werke
 Zie je bij de S2-resourcemanager `CEM rejection: PERMANENT_ERROR` met die tekst, dan
 weigert Dynamic ESS de `InstructionStatusUpdate` die de S2-nodes na elke instructie
 sturen: dat berichttype kent hij (nog) niet. Het is onschuldig, de instructies zelf
-komen gewoon aan. Wil je de melding kwijt, vink dan in de config *S2 RM Peblar
-EV-lader* onder *Advanced* **Skip instruction status updates** aan. In de voorbeeldflow
-staat hij bewust uit: een andere energiemanager kan die berichten wel gebruiken.
+komen gewoon aan.
+
+Helemaal weg krijg je hem niet. *Skip instruction status updates* (config *S2 RM Peblar
+EV-lader*, onder *Advanced*) schrapt alleen de melding STARTED; ACCEPTED stuurt
+`node-red-contrib-s2` altijd, omdat de S2-specificatie dat eist. Van twee weigeringen
+per instructie blijft er dan een over. In de voorbeeldflow staat het vinkje uit.
+
+In dry-run zie je er veel meer: de paal doet dan niet wat Dynamic ESS vraagt, dus die
+herhaalt zijn instructie elke paar seconden, en elke herhaling geeft een weigering.
 
 ## De voorbeeldflow aanpassen voor je eigen installatie
 
