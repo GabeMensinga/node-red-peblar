@@ -7,8 +7,7 @@ const assert = require('node:assert')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const code = fs.readFileSync(path.join(__dirname, '..', 'flow', 'fn_handbediening.js'), 'utf8')
-const handbediening = new Function('msg', 'node', 'flow', 'context', code)
+const handbediening = require('../lib/dess').laad('handbediening')
 
 function omgeving (flowWaarden, stand) {
   const f = new Map(Object.entries(flowWaarden || {}))

@@ -14,9 +14,7 @@ const path = require('node:path')
 const flowJson = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'examples', 'peblar-vrm-dess.json'), 'utf8'))
 
-const node = flowJson.find(n => n.type === 'function' && n.name === 'Bevestiging op terugkoppeling')
-assert.ok(node, 'functienode "Bevestiging op terugkoppeling" staat niet in de gebouwde flow')
-const bevestiging = new Function('msg', 'node', 'flow', 'context', node.func)
+const bevestiging = require('../lib/dess').laad('bevestiging')
 
 // De modus-id's uit de systeembeschrijving halen, niet overtypen: anders test dit
 // bestand straks tegen zijn eigen aannames in plaats van tegen de echte configuratie.

@@ -11,7 +11,7 @@ const fs = require('node:fs')
 
 const NODES_DIR = path.join(__dirname, '..', 'nodes')
 const LOCALES_DIR = path.join(NODES_DIR, 'locales')
-const NODE_NAMES = ['peblar-charger', 'peblar-read', 'peblar-write']
+const NODE_NAMES = ['peblar-charger', 'peblar-read', 'peblar-write', 'peblar-dess']
 
 /** Zoekt `a.b.c` op in de en-US-catalogus van die node. */
 function vertaal (node, sleutel) {

@@ -27,6 +27,7 @@ Venus OS.
 | `peblar-charger` | config: host, token, TLS, time-out, max. stroom. Deelt één verbinding (en dus één snelheidsbegrenzer) met alle nodes die ernaar verwijzen. |
 | `peblar lezen` | `/evinterface` + `/meter` genormaliseerd, of een ruw endpoint. Op een bericht en/of op een interval. |
 | `peblar schrijven` | laadstroom of `Force1Phase`, met afkappen, schrijfdrempel, pauzelimiet, dry-run en fail-safe. |
+| `peblar dess` | de hele Victron VRM / Dynamic ESS-aansturing in één node: leest de paal, voedt een `victron-virtual` EV-lader, zet S2-instructies, handbediening uit VRM en een gepland tijdsblok om in een laadstroom, en schrijft met dezelfde grenzen als `peblar schrijven`. Gebruikt door de voorbeeldflow `peblar-vrm-dess`. |
 
 ## Installeren
 
@@ -156,8 +157,10 @@ ssh root@<gx-device> 'svc -t /service/node-red-venus'
 Node-RED laadt de code van een node **alleen bij het opstarten** — op *Deploy* klikken
 ververst je flows, niet deze nodes, dus na een update is een herstart nodig.
 
-In deze repo staat ook `peblar-vrm-dess`, een grotere flow die de paal via S2 als
-aanstuurbare laadpaal in Victron VRM en Dynamic ESS zet. Die zit niet in het
+In deze repo staat ook `peblar-vrm-dess`, een flow die de paal via S2 als aanstuurbare
+laadpaal in Victron VRM en Dynamic ESS zet. Alle logica zit in de node `peblar dess`,
+dus een update van dit pakket via de palette manager werkt ook de aansturing bij; de
+flow verbindt alleen de Victron- en S2-nodes ermee. De flow zelf zit niet in het
 npm-pakket, want hij heeft ook `node-red-contrib-s2` en `node-red-contrib-victron`
 nodig: zie [docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
 
@@ -175,7 +178,7 @@ dezelfde sleutels heeft.
 ## Ontwikkelen
 
 ```sh
-npm test            # 128 tests tegen een nep-Peblar op localhost, geen paal nodig
+npm test            # 138 tests tegen een nep-Peblar op localhost, geen paal nodig
 npm run flow        # examples/peblar-vrm-dess.json opnieuw bouwen uit flow/
 npm run deploy      # naar een GX-device kopiëren en Node-RED herstarten ($CERBO_HOST)
 ```

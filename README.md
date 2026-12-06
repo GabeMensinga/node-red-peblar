@@ -27,6 +27,7 @@ needing npm on Venus OS.
 | `peblar-charger` | Config node: host, token, TLS, timeout, max. current. Shares one connection (and so one rate limiter) with every node that points at it. |
 | `peblar read` | `/evinterface` + `/meter`, normalised, or one raw endpoint. On a message and/or on an interval. |
 | `peblar write` | Charge current or `Force1Phase`, with clamping, a write threshold, a pause limit, dry run and a fail-safe. |
+| `peblar dess` | The whole Victron VRM / Dynamic ESS control in one node: reads the charger, feeds a `victron-virtual` EV charger, turns S2 instructions, manual control from VRM and a scheduled time window into a charge current, and writes with the same limits as `peblar write`. Used by the `peblar-vrm-dess` example flow. |
 
 ## Install
 
@@ -159,10 +160,12 @@ ssh root@<gx-device> 'svc -t /service/node-red-venus'
 Node-RED only loads node code **at startup** — clicking *Deploy* refreshes your flows,
 not these nodes, so a restart is needed after an upgrade.
 
-This repository also holds `peblar-vrm-dess`, a larger flow that registers the charger as
-a controllable EV charger in Victron VRM and Dynamic ESS over S2. It is not shipped in
-the npm package, because it needs `node-red-contrib-s2` and `node-red-contrib-victron`
-as well: see [`examples/peblar-vrm-dess.json`](examples/peblar-vrm-dess.json) and
+This repository also holds `peblar-vrm-dess`, a flow that registers the charger as a
+controllable EV charger in Victron VRM and Dynamic ESS over S2. All its logic lives in the
+`peblar dess` node, so updating this package through the palette manager updates the
+control too; the flow itself only wires the Victron and S2 nodes to it. The flow is not
+shipped in the npm package, because it needs `node-red-contrib-s2` and
+`node-red-contrib-victron` as well: see [`examples/peblar-vrm-dess.json`](examples/peblar-vrm-dess.json) and
 [`flow/`](flow/) in the repository, with notes (in Dutch) in
 [docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
 
@@ -180,7 +183,7 @@ welcome; `npm test` checks that every language has exactly the same keys.
 ## Development
 
 ```sh
-npm test            # 128 tests against a fake Peblar on localhost, no charger needed
+npm test            # 138 tests against a fake Peblar on localhost, no charger needed
 npm run flow        # rebuild examples/peblar-vrm-dess.json from flow/
 npm run deploy      # rsync to a GX device and restart Node-RED (host in $CERBO_HOST)
 ```

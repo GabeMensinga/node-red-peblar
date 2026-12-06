@@ -1,0 +1,31 @@
+<script type="text/html" data-help-name="peblar-dess">
+  <p>De hele Victron VRM / Dynamic ESS-aansturing van een Peblar in één node. Hij leest
+  de paal, voedt de virtuele EV-lader, zet S2-instructies en handbediening uit VRM om in
+  een laadstroom, regelt gepland laden, en schrijft met dezelfde grenzen als
+  <code>peblar schrijven</code>.</p>
+
+  <h3>Invoer</h3>
+  <p>Deze draden gaan rechtstreeks de node in; hij herkent ze aan hun vorm:</p>
+  <ul>
+    <li>uitgang 2 van de <code>victron-virtual</code> EV-lader (bediening uit VRM, topic <code>/Mode</code>, <code>/StartStop</code>, ...)</li>
+    <li>uitgang 3 van de <code>victron-virtual</code> EV-lader (S2-verkeer met een <code>cemId</code>)</li>
+    <li>uitgang 1 van <code>s2-ombc</code> (topic <code>ModeInstruction</code> / <code>ModeRequest</code>)</li>
+  </ul>
+  <p>Twee bronnen hebben geen herkenbare vorm en krijgen <code>msg.rol</code> mee via een change-node:</p>
+  <ul>
+    <li><code>rol = "vrm-modus"</code>: de <code>/Mode</code> van de virtuele lader, gelezen met een <code>victron-input-evcharger</code>-node</li>
+    <li><code>rol = "venster"</code>: de venster-schakelaar (0/1/2), of <code>{ actief: false }</code></li>
+  </ul>
+
+  <h3>Uitgangen</h3>
+  <ol>
+    <li>naar de <code>victron-virtual</code> EV-lader: metingen en status</li>
+    <li>naar <code>s2-ombc</code>: de actieve modus en bevestigingen</li>
+    <li>verslag: wat er geschreven is en waarom (voor een debug-node)</li>
+  </ol>
+
+  <h3>Details</h3>
+  <p><b>Dry-run</b> staat standaard aan: er wordt niets geschreven tot je hem uitzet.</p>
+  <p>Het gekozen tijdsblok wordt in een bestand bewaard (standaard
+  <code>&lt;userDir&gt;/peblar-state/venster.json</code>), zodat het een herstart overleeft.</p>
+</script>

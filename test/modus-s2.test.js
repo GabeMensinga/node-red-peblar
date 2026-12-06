@@ -16,13 +16,9 @@ const path = require('node:path')
 const flowJson = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'examples', 'peblar-vrm-dess.json'), 'utf8'))
 
-const zoek = (naam) => {
-  const n = flowJson.find(x => x.type === 'function' && x.name === naam)
-  assert.ok(n, `functienode "${naam}" staat niet in de gebouwde flow`)
-  return new Function('msg', 'node', 'flow', 'context', n.func)
-}
-const modus = zoek('S2-instructie -> Peblar')
-const bevestiging = zoek('Bevestiging op terugkoppeling')
+const { laad } = require('../lib/dess')
+const modus = laad('modus_naar_peblar')
+const bevestiging = laad('bevestiging')
 
 // De modus-id's en grenzen uit de systeembeschrijving halen, niet overtypen.
 const ombc = flowJson.find(n => n.type === 's2-ombc-config')

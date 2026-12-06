@@ -19,9 +19,7 @@ const path = require('node:path')
 const flowJson = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'examples', 'peblar-vrm-dess.json'), 'utf8'))
 
-const nodeDef = flowJson.find(n => n.type === 'function' && n.name === 'Peblar -> virtuele lader')
-assert.ok(nodeDef, 'functienode "Peblar -> virtuele lader" staat niet in de gebouwde flow')
-const virtueel = new Function('msg', 'node', 'flow', 'context', nodeDef.func)
+const virtueel = require('../lib/dess').laad('peblar_naar_virtueel')
 
 // De modus-id's uit de systeembeschrijving halen, niet overtypen.
 const ombc = flowJson.find(n => n.type === 's2-ombc-config')
@@ -209,4 +207,11 @@ test('de velden voor VRM blijven de gemeten werkelijkheid tonen', () => {
   // springt zodra het huis iets aanzet.
   assert.strictEqual(velden['/SetCurrent'], 16)
   assert.strictEqual(velden['/StartStop'], 1)
+})
+
+test('zonder meterstand gaat er geen 0 naar de energieteller', () => {
+  const metStand = draai({ connected: true, charging: false, currentLimitMa: 0, energyTotalWh: 97900 })
+  assert.strictEqual(metStand.velden['/Ac/Energy/Forward'], 97.9)
+  const zonder = draai({ connected: true, charging: false, currentLimitMa: 0, energyTotalWh: null })
+  assert.ok(!('/Ac/Energy/Forward' in zonder.velden), 'een ontbrekende meterstand werd als 0 gemeld')
 })
