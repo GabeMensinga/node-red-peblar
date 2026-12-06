@@ -117,3 +117,12 @@ test('een onbekende CpState is geen fout', () => {
   assert.strictEqual(state.cpState, 'State Z')
   assert.strictEqual(state.charging, false)
 })
+
+test('een gesloten client herhaalt een 429 niet meer', async () => {
+  // Na een redeploy mag een wachtende herhaling niet alsnog naar de paal schrijven.
+  await withFake({ failWith429: 1, client: { retryOn429: 1 } }, async (client, fake) => {
+    const verzoek = client.system()
+    client.closed = true
+    await assert.rejects(() => verzoek, err => err.kind === 'ratelimited')
+  })
+})

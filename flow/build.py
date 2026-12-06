@@ -316,7 +316,7 @@ nodes += [
 G2 = "grp_metingen"
 nodes.append({
     "id": G2, "type": "group", "z": TAB, "name": "2. Metingen van de echte lader",
-    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen",
+    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen", "catch_lezen", "fn_onbereikbaar",
                                         "lk_out_modus", "dbg_peblar", "inj_systeem",
                                         "peblar_systeem", "dbg_systeem"],
     "x": 54, "y": 519, "w": 1092, "h": 242,
@@ -332,6 +332,12 @@ nodes += [
                   560, 600, 2, [["lk_out_metingen"], ["lk_out_modus"]], G2),
     link_out("lk_out_modus", "modus melden", 830, 660, G2, ["lk_in_modus_melden"]),
     link_out("lk_out_metingen", "metingen", 830, 600, G2, ["lk_in_metingen"]),
+    # Mislukt een lezing, dan de lader in VRM als niet verbonden melden.
+    {"id": "catch_lezen", "type": "catch", "z": TAB, "g": G2, "name": "lezen mislukt",
+     "scope": ["peblar_read"], "uncaught": False,
+     "x": 230, "y": 640, "wires": [["fn_onbereikbaar"]]},
+    function_node("fn_onbereikbaar", "Peblar onbereikbaar", "peblar_onbereikbaar",
+                  560, 640, 1, [["lk_out_metingen"]], G2),
     debug_node("dbg_peblar", "Peblar: status", 830, 670, G2, status="payload.cpState", aan=False),
 
     # Eenmalige diagnose. Hierin staat of deze paal fasen kan wisselen: zo niet, dan
@@ -418,18 +424,18 @@ nodes += [
     # hele instructieketen werkt.
     {"id": "inj_laadnu_aan", "type": "inject", "z": TAB, "g": G4, "name": "laad nu AAN",
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
-     "topic": "", "payload": json.dumps({"instance": EVCS_INSTANCE, "aan": True}),
-     "payloadType": "json", "x": 200, "y": 1060, "wires": [["fn_laadnu"]]},
+     "topic": "", "payload": "1",
+     "payloadType": "str", "x": 200, "y": 1060, "wires": [["exec_vrmflags"]]},
     {"id": "inj_laadnu_uit", "type": "inject", "z": TAB, "g": G4, "name": "laad nu uit",
      "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": False,
-     "topic": "", "payload": json.dumps({"instance": EVCS_INSTANCE, "aan": False}),
-     "payloadType": "json", "x": 200, "y": 1110, "wires": [["fn_laadnu"]]},
-    function_node("fn_laadnu", "Laad nu", "laadnu", 420, 1210, 1, [["exec_vrmflags"]], G4),
+     "topic": "", "payload": "0",
+     "payloadType": "str", "x": 200, "y": 1110, "wires": [["exec_vrmflags"]]},
     # De Settings-node van Victron kent alleen een vaste lijst paden (CGwacs, LEDs,
     # SystemSetup); /Settings/DynamicEss/EvcsVrmFlags zit daar niet bij. En het
     # dbus-hulpprogramma leest `%{"100": 1}` als een Python-dictionary, waarna de repr
     # ervan in de instelling belandt. Vandaar dit kleine script, dat de waarde als
-    # tekst wegschrijft.
+    # tekst wegschrijft. Het script zoekt zelf het device-instance van de virtuele lader
+    # op en laat de vlaggen van andere laders staan.
     {"id": "exec_vrmflags", "type": "exec", "z": TAB, "g": G4,
      "name": "EvcsVrmFlags schrijven",
      "command": "python3 /data/node-red-peblar/bin/set-vrmflags.py",
@@ -437,13 +443,28 @@ nodes += [
      "winHide": False, "oldrc": False, "x": 690, "y": 1210,
      "wires": [["dbg_laadnu"], [], []]},
     debug_node("dbg_laadnu", "laad nu", 950, 1210, G4, status="payload"),
+
+    # victron-virtual vraagt instance EVCS_INSTANCE aan, maar krijgt een ander nummer als
+    # dat bezet is. Dan ziet 'VRM-modus lezen' niets; deze controle meldt dat bij het starten.
+    {"id": "inj_instance", "type": "inject", "z": TAB, "g": G4, "name": "bij start: instance controleren",
+     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": True, "onceDelay": "20",
+     "topic": "", "payload": f"check {EVCS_INSTANCE}", "payloadType": "str",
+     "x": 200, "y": 1260, "wires": [["exec_instance"]]},
+    {"id": "exec_instance", "type": "exec", "z": TAB, "g": G4,
+     "name": "instance controleren",
+     "command": "python3 /data/node-red-peblar/bin/set-vrmflags.py",
+     "addpay": "payload", "append": "", "useSpawn": "false", "timer": "10",
+     "winHide": False, "oldrc": False, "x": 690, "y": 1260,
+     "wires": [[], ["dbg_instance"], []]},
+    debug_node("dbg_instance", "instance klopt niet", 950, 1260, G4, status="payload"),
 ]
 
 # --- groep 4: laad nu -----------------------------------------------------------------
 nodes.append({
     "id": G4, "type": "group", "z": TAB, "name": "5. Laad nu (test)",
     "style": {"label": True},
-    "nodes": ["inj_laadnu_aan", "inj_laadnu_uit", "fn_laadnu", "exec_vrmflags", "dbg_laadnu"],
+    "nodes": ["inj_laadnu_aan", "inj_laadnu_uit", "exec_vrmflags", "dbg_laadnu",
+              "inj_instance", "exec_instance", "dbg_instance"],
     "x": 54, "y": 1139, "w": 1200, "h": 162,
 })
 
@@ -542,7 +563,7 @@ GROEPEN = {
     G2: (500, 220),
     G3: (760, 420),
     G5: (1220, 460),
-    G4: (1720, 180),
+    G4: (1720, 230),
 }
 
 POSITIES = {
@@ -554,7 +575,7 @@ POSITIES = {
     "lk_out_instr": (950, 300), "dbg_s2_instr": (950, 380),
     "lk_in_modus_melden": (150, 380),
     # groep 2 - metingen
-    "peblar_read": (200, 560), "fn_naar_virtueel": (500, 580),
+    "peblar_read": (200, 560), "fn_naar_virtueel": (500, 580), "catch_lezen": (200, 640), "fn_onbereikbaar": (500, 640),
     "lk_out_metingen": (790, 560), "lk_out_modus": (790, 620), "dbg_peblar": (980, 560),
     "inj_systeem": (200, 690), "peblar_systeem": (460, 690), "dbg_systeem": (760, 690),
     # groep 3 - aansturing: links de drie stuurders, in het midden de begrenzer,
@@ -569,7 +590,8 @@ POSITIES = {
     "catch_fouten": (650, 1150), "dbg_fout": (880, 1150),
     # G4 = blok 5 - laad nu (test), onderaan de tab
     "inj_laadnu_aan": (170, 1780), "inj_laadnu_uit": (170, 1840),
-    "fn_laadnu": (430, 1810), "exec_vrmflags": (700, 1810), "dbg_laadnu": (960, 1810),
+    "exec_vrmflags": (500, 1810), "dbg_laadnu": (960, 1810),
+    "inj_instance": (170, 1900), "exec_instance": (500, 1900), "dbg_instance": (960, 1900),
     # G5 = blok 4 - gepland laden
     "cmt_venster": (400, 1260),
     "inj_herstel": (170, 1310), "file_lezen": (430, 1310), "json_herstel": (700, 1310),

@@ -24,12 +24,14 @@ instellingen blijven staan; alleen de nodes worden vervangen.
 ### Of: de Cerbo haalt het zelf van GitHub
 
 `deploy/install-from-github.sh` draait **op** de Cerbo en haalt een tag of branch als
-tarball op. Geen git en geen npm nodig op Venus OS; de nieuwe versie wordt ernaast
-uitgepakt en pas omgewisseld als dat gelukt is.
+tarball op. Geen git nodig op Venus OS; de nieuwe versie wordt in `/data/node-red-peblar`
+naast de oude uitgepakt en pas omgewisseld als dat gelukt is. De eerste keer koppelt
+het script die map met `npm install` aan Node-RED, net als `npm run deploy`.
 
 ```sh
-./install-from-github.sh            # laatste op main
-./install-from-github.sh v0.2.0     # een tag
+./install-from-github.sh            # laatste tag
+./install-from-github.sh v0.2.0     # een bepaalde tag
+./install-from-github.sh main       # ongetest werk op main
 GITHUB_TOKEN=ghp_... ./install-from-github.sh   # als de repo prive is
 ```
 

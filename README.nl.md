@@ -18,6 +18,7 @@ Venus OS.
 | Node.js | 18 of nieuwer |
 | Peblar | firmware 1.6 of nieuwer, met de lokale REST API aan |
 | Venus OS | alleen als je dit op een Victron GX draait én wilt dat de Vehicle Integration van VRM de accustand uit de auto leest: **3.90 of nieuwer**. |
+| `@victronenergy/node-red-contrib-victron` | alleen voor de VRM/DESS-voorbeeldflow: **1.7.32 of nieuwer** (laadbediening en S2 op de virtuele EV-lader). Oudere Venus OS-images hebben een oudere versie. |
 
 ## Nodes
 
@@ -84,7 +85,7 @@ in gewone taal uit waarom, in de taal waarin Node-RED draait. Daarnaast staat
 | --- | --- |
 | `written` | Er is naar de paal geschreven. |
 | `belowThreshold` | Het verschil lag onder de schrijfdrempel. |
-| `pauseLimit` | De pauzelimiet is bereikt; zie `retryAfterS`. |
+| `pauseLimit` | De pauzelimiet is bereikt; zie `retryAfterS`. De paal zakt intussen naar de startstroom (`fallbackMa`) en de pauze wordt opnieuw geprobeerd zodra er ruimte is. |
 | `dryRun` | Dry-run staat aan, dus er is niets geschreven. |
 
 `adjustReasonCode` zegt wat er daarvóór met de gevraagde waarde gebeurd is:
@@ -174,7 +175,7 @@ dezelfde sleutels heeft.
 ## Ontwikkelen
 
 ```sh
-npm test            # 45 tests tegen een nep-Peblar op localhost, geen paal nodig
+npm test            # 128 tests tegen een nep-Peblar op localhost, geen paal nodig
 npm run flow        # examples/peblar-vrm-dess.json opnieuw bouwen uit flow/
 npm run deploy      # naar een GX-device kopiëren en Node-RED herstarten ($CERBO_HOST)
 ```

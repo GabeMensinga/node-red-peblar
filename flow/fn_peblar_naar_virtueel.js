@@ -58,8 +58,8 @@ const velden = {
   '/StartStop': s.currentLimitMa > 0 ? 1 : 0,
   // Grenzen van deze installatie: 11 kW Peblar, 6-16 A per fase. Hiermee weet VRM
   // welke speelruimte er is in plaats van de standaard 6-32 A.
-  '/MinCurrent': 6,
-  '/MaxCurrent': 16,
+  '/MinCurrent': __MIN_A__,
+  '/MaxCurrent': __MAX_A__,
   '/Connected': 1
 }
 

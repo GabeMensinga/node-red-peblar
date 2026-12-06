@@ -104,6 +104,22 @@ test('de fail-safe vuurt pas als er niets meer binnenkomt', () => {
   assert.strictEqual(failSafe.expired, true)
 })
 
+test('arm() laat een lopende fail-safe-klok met rust', () => {
+  // Een hartslag die elke 5 minuten opnieuw zou starten, schoof een klok van 15 minuten
+  // eindeloos voor zich uit.
+  const timers = []
+  const failSafe = new FailSafeTimer({
+    timeoutMs: 60000,
+    onExpire: () => {},
+    setTimer: (fn) => { timers.push(fn); return timers.length },
+    clearTimer: (handle) => { timers[handle - 1] = null }
+  })
+  failSafe.arm()
+  failSafe.arm()
+  assert.strictEqual(timers.length, 1)
+  assert.strictEqual(timers.filter(Boolean).length, 1)
+})
+
 test('een fail-safe van 0 seconden staat uit', () => {
   let fired = 0
   const failSafe = new FailSafeTimer({ timeoutMs: 0, onExpire: () => { fired += 1 } })
