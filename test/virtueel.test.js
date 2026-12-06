@@ -208,3 +208,10 @@ test('de velden voor VRM blijven de gemeten werkelijkheid tonen', () => {
   assert.strictEqual(velden['/SetCurrent'], 16)
   assert.strictEqual(velden['/StartStop'], 1)
 })
+
+test('zonder meterstand gaat er geen 0 naar de energieteller', () => {
+  const metStand = draai({ connected: true, charging: false, currentLimitMa: 0, energyTotalWh: 97900 })
+  assert.strictEqual(metStand.velden['/Ac/Energy/Forward'], 97.9)
+  const zonder = draai({ connected: true, charging: false, currentLimitMa: 0, energyTotalWh: null })
+  assert.ok(!('/Ac/Energy/Forward' in zonder.velden), 'een ontbrekende meterstand werd als 0 gemeld')
+})

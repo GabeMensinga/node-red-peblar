@@ -142,6 +142,39 @@ test('Dynamic ESS kan voor elk setpoint een passende modus kiezen', () => {
   assert.strictEqual(kiesModus(modi, 12000), 'Laden maximaal', 'net boven ons bereik hoort op vol vermogen uit te komen')
 })
 
+// Dezelfde keuze zoals Dynamic ESS 1.0.9 hem maakt (venus-dynamicess, evcs_delegate.py
+// _approach_setpoint): een bereik doet altijd mee, met het setpoint erin geklemd; modi staan
+// op vermogen gesorteerd (hoogste eerst) en bij gelijk verschil wint de eerste. Onze vaste
+// modi zijn daar overbodig, maar ze moeten blijven werken: oudere Venus OS-versies kiezen
+// nog zoals kiesModus hierboven.
+function kiesModus109 (modi, setpoint) {
+  const som = (m, k) => m.power_ranges.reduce((t, r) => t + r[k], 0)
+  const gesorteerd = modi.slice().sort((a, b) => som(b, 'end_of_range') - som(a, 'end_of_range'))
+  let keuze = null
+  let kleinsteVerschil = 99999
+  for (const modus of gesorteerd) {
+    const min = som(modus, 'start_of_range')
+    const max = som(modus, 'end_of_range')
+    const verschil = min === max
+      ? Math.abs(max - setpoint)
+      : Math.abs(Math.min(Math.max(setpoint, min), max) - setpoint)
+    if (verschil < kleinsteVerschil) { kleinsteVerschil = verschil; keuze = modus }
+    if (verschil === 0) break
+  }
+  return keuze && keuze.diagnostic_label
+}
+
+test('ook met de keuzelogica van Dynamic ESS 1.0.9 laadt hij waar dat kan', () => {
+  const modi = JSON.parse(perId.get('cfg_ombc').systemDescription).operationModes
+  assert.strictEqual(kiesModus109(modi, 0), 'Standby/off')
+  assert.strictEqual(kiesModus109(modi, 8000), 'Laden')
+  assert.match(kiesModus109(modi, 22080), /^Laden/, '"laad nu" moet laden')
+  const vanaf = ondergrensW(modi)
+  for (let w = vanaf; w <= 23000; w += 20) {
+    assert.notStrictEqual(kiesModus109(modi, w), 'Standby/off', w + ' W kiest stilstand terwijl laden kan')
+  }
+})
+
 // De laagste grens waarop we iets kunnen: 1380 W eenfasig, of 4140 W als deze paar
 // geen fasen kan wisselen en met PEBLAR_EENFASIG=0 is gebouwd.
 function ondergrensW (modi) {
