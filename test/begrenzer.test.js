@@ -72,14 +72,20 @@ test('een pauze blijft een pauze', () => {
   assert.deepStrictEqual(uit, { topic: 'dess', payload: { pause: true } })
 })
 
-test('een hartslag in Automatisch meldt de stand van de paal', () => {
-  const o = omgeving({ evMode: AUTO, peblarLimietMa: 16000 })
-  // Eerst een laadvraag: zonder dat valt de hartslag terecht stil, want er is niets
-  // om door te geven en de fail-safe hoort dan ook niet gerustgesteld te worden.
-  begrenzer({ topic: 'dess', payload: { currentA: 8 } }, o.node, o.flow, o.context)
+test('een hartslag in Automatisch schrijft geen stroom (issue #9)', () => {
+  // Eerder stuurde de hartslag de laatst GELEZEN limiet als 'dess'-setpoint. Liep de
+  // lezing achter op een net gestarte laadsessie, dan pauzeerde dat de paal.
+  const o = omgeving({ evMode: AUTO, peblarLimietMa: 0, s2Hartslag: Date.now() })
+  begrenzer({ topic: 'dess', payload: { currentA: 9 } }, o.node, o.flow, o.context)
 
   const uit = begrenzer({ topic: 'hartslag', payload: {} }, o.node, o.flow, o.context)
-  assert.deepStrictEqual(uit, { topic: 'dess', payload: { currentMa: 16000 } })
+  assert.deepStrictEqual(uit, { topic: 'hartslag', payload: { failSafe: 'disarm' } })
+})
+
+test('een hartslag in Automatisch zet de fail-safe aan als de CEM stil is (issue #11)', () => {
+  const o = omgeving({ evMode: AUTO, s2Hartslag: Date.now() - 10 * 60 * 1000 })
+  const uit = begrenzer({ topic: 'hartslag', payload: {} }, o.node, o.flow, o.context)
+  assert.deepStrictEqual(uit, { topic: 'hartslag', payload: { failSafe: 'arm' } })
 })
 
 test('een hartslag in Handmatig geeft de laatste vraag opnieuw door', () => {
@@ -94,7 +100,7 @@ test('een hartslag in Handmatig geeft de laatste vraag opnieuw door', () => {
 })
 
 test('een hartslag zonder laadvraag doet niets', () => {
-  const o = omgeving({ evMode: AUTO, peblarLimietMa: 16000 })
+  const o = omgeving({ evMode: HANDMATIG, peblarLimietMa: 16000 })
   assert.strictEqual(begrenzer({ topic: 'hartslag', payload: {} }, o.node, o.flow, o.context), null)
 })
 

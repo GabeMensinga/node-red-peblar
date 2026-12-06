@@ -179,7 +179,7 @@ welcome; `npm test` checks that every language has exactly the same keys.
 ## Development
 
 ```sh
-npm test            # 45 tests against a fake Peblar on localhost, no charger needed
+npm test            # 126 tests against a fake Peblar on localhost, no charger needed
 npm run flow        # rebuild examples/peblar-vrm-dess.json from flow/
 npm run deploy      # rsync to a GX device and restart Node-RED (host in $CERBO_HOST)
 ```

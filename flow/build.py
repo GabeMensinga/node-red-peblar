@@ -316,7 +316,7 @@ nodes += [
 G2 = "grp_metingen"
 nodes.append({
     "id": G2, "type": "group", "z": TAB, "name": "2. Metingen van de echte lader",
-    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen",
+    "style": {"label": True}, "nodes": ["peblar_read", "fn_naar_virtueel", "lk_out_metingen", "catch_lezen", "fn_onbereikbaar",
                                         "lk_out_modus", "dbg_peblar", "inj_systeem",
                                         "peblar_systeem", "dbg_systeem"],
     "x": 54, "y": 519, "w": 1092, "h": 242,
@@ -332,6 +332,12 @@ nodes += [
                   560, 600, 2, [["lk_out_metingen"], ["lk_out_modus"]], G2),
     link_out("lk_out_modus", "modus melden", 830, 660, G2, ["lk_in_modus_melden"]),
     link_out("lk_out_metingen", "metingen", 830, 600, G2, ["lk_in_metingen"]),
+    # Mislukt een lezing, dan de lader in VRM als niet verbonden melden.
+    {"id": "catch_lezen", "type": "catch", "z": TAB, "g": G2, "name": "lezen mislukt",
+     "scope": ["peblar_read"], "uncaught": False,
+     "x": 230, "y": 640, "wires": [["fn_onbereikbaar"]]},
+    function_node("fn_onbereikbaar", "Peblar onbereikbaar", "peblar_onbereikbaar",
+                  560, 640, 1, [["lk_out_metingen"]], G2),
     debug_node("dbg_peblar", "Peblar: status", 830, 670, G2, status="payload.cpState", aan=False),
 
     # Eenmalige diagnose. Hierin staat of deze paal fasen kan wisselen: zo niet, dan
@@ -554,7 +560,7 @@ POSITIES = {
     "lk_out_instr": (950, 300), "dbg_s2_instr": (950, 380),
     "lk_in_modus_melden": (150, 380),
     # groep 2 - metingen
-    "peblar_read": (200, 560), "fn_naar_virtueel": (500, 580),
+    "peblar_read": (200, 560), "fn_naar_virtueel": (500, 580), "catch_lezen": (200, 640), "fn_onbereikbaar": (500, 640),
     "lk_out_metingen": (790, 560), "lk_out_modus": (790, 620), "dbg_peblar": (980, 560),
     "inj_systeem": (200, 690), "peblar_systeem": (460, 690), "dbg_systeem": (760, 690),
     # groep 3 - aansturing: links de drie stuurders, in het midden de begrenzer,

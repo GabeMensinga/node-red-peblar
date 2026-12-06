@@ -32,6 +32,8 @@
 const MIN_A = 6
 const MAX_A = 16
 const MODE_AUTO = 1
+// De CEM stuurt elke 10 s een KeepAlive; 2 minuten stilte is een uitgevallen verbinding.
+const CEM_STILTE_MS = 120000
 
 const topic = String(msg.topic || '')
 const p = msg.payload || {}
@@ -41,21 +43,22 @@ const p = msg.payload || {}
 let vraag = flow.get('laadvraag') || null
 
 if (topic === 'hartslag') {
+  // In Automatisch bepalen wij niets en schrijven we dus ook niets: een hartslag die de
+  // laatst gelezen limiet terugstuurt kan een net gestarte laadsessie van Dynamic ESS
+  // pauzeren (de lezing loopt achter op de schrijfactie). In plaats daarvan bedienen we
+  // alleen de fail-safe-klok van de schrijf-node, op basis van het levensteken van de
+  // energiemanager: is die verstomd, dan loopt de klok en valt de paal straks terug.
+  if (Number(flow.get('evMode')) === MODE_AUTO) {
+    const leeftijdMs = Date.now() - Number(flow.get('s2Hartslag') || 0)
+    const levend = leeftijdMs < CEM_STILTE_MS
+    node.status(levend
+      ? { fill: 'grey', shape: 'ring', text: 'Automatisch: energiemanager stuurt' }
+      : { fill: 'yellow', shape: 'ring', text: 'Automatisch: energiemanager stil, fail-safe loopt' })
+    return { topic: 'hartslag', payload: { failSafe: levend ? 'disarm' : 'arm' } }
+  }
   if (!vraag) {
     node.status({ fill: 'grey', shape: 'ring', text: 'nog geen laadvraag om door te geven' })
     return null
-  }
-  // In Automatisch bepalen wij niets. Op een hartslag melden we alleen de stand
-  // waarop de paal al staat, met het topic van de energiemanager. Dat verandert niets
-  // - het is per definitie geen nieuwe waarde - maar het zet de fail-safe stil.
-  //
-  // Zonder dat zou een klok die nog liep van voor het omschakelen alsnog aflopen en
-  // een laadsessie van Dynamic ESS afbreken. Precies wat niet mag.
-  if (Number(flow.get('evMode')) === MODE_AUTO) {
-    node.status({ fill: 'grey', shape: 'ring', text: 'Automatisch: energiemanager stuurt' })
-    const limietMa = Number(flow.get('peblarLimietMa'))
-    if (!Number.isFinite(limietMa)) return null
-    return { topic: 'dess', payload: limietMa > 0 ? { currentMa: limietMa } : { pause: true } }
   }
   // In Handmatig en Geplanned laden valt de hartslag hierdoorheen: de laatste vraag
   // gaat opnieuw naar de paal en houdt zo de fail-safe gerust.

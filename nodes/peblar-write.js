@@ -26,7 +26,9 @@ module.exports = function (RED) {
     const unit = config.unit === 'A' ? 'A' : 'mA'
     const dryRun = config.dryRun !== false
     const writeThresholdMa = Number(config.writeThresholdMa) || 0
-    const maxCurrentMa = Number(config.maxCurrentMa) || (charger ? charger.maxCurrentMa : 16000)
+    // Een eigen max op deze node mag de installatielimiet van de config-node verlagen, nooit verhogen.
+    const installMa = charger ? charger.maxCurrentMa : 16000
+    const maxCurrentMa = Math.min(Number(config.maxCurrentMa) || Infinity, installMa)
     const minStartMa = Number(config.minStartMa) || MIN_CHARGE_CURRENT_MA_TO_START
 
     const pauseLimiter = new PauseLimiter({
@@ -114,7 +116,20 @@ module.exports = function (RED) {
      * @param {{failSafe?: boolean, force1Phase?: boolean}} [options]
      * @returns {Promise<object>} verslag van wat er wel of niet gebeurd is
      */
+    // Schrijfacties lopen een voor een: de vergelijking met de huidige stand klopt pas
+    // als de vorige PATCH klaar is en de cache is ververst.
+    let wachtrij = Promise.resolve()
+    function serieel (taak) {
+      const p = wachtrij.then(taak)
+      wachtrij = p.catch(() => {})
+      return p
+    }
+
     function applyCurrent (requestedMa, options) {
+      return serieel(() => applyCurrentNu(requestedMa, options))
+    }
+
+    function applyCurrentNu (requestedMa, options) {
       const opts = options || {}
       const clamped = clampCurrent(requestedMa, { maxMa: maxCurrentMa, minStartMa })
 
@@ -191,7 +206,7 @@ module.exports = function (RED) {
         report.reason = reasonText('dryRunForce1Phase', { enabled })
         return Promise.resolve(report)
       }
-      return charger.client.setForce1Phase(enabled).then(() => {
+      return serieel(() => charger.client.setForce1Phase(enabled)).then(() => {
         charger.invalidateEvInterface()
         report.written = true
         report.reasonCode = 'written'
@@ -255,6 +270,15 @@ module.exports = function (RED) {
     }
 
     node.on('input', function (msg, send, done) {
+      // Hartslag van de flow zonder schrijfactie: alleen de fail-safe-klok bedienen.
+      // 'arm' laat een lopende klok met rust, 'disarm' stopt hem.
+      const klok = msg.payload && msg.payload.failSafe
+      if (klok === 'arm' || klok === 'disarm') {
+        if (klok === 'arm') failSafe.arm()
+        else failSafe.cancel()
+        if (done) done()
+        return
+      }
       let request
       try {
         request = parseRequest(msg)

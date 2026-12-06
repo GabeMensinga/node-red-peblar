@@ -174,7 +174,7 @@ dezelfde sleutels heeft.
 ## Ontwikkelen
 
 ```sh
-npm test            # 45 tests tegen een nep-Peblar op localhost, geen paal nodig
+npm test            # 126 tests tegen een nep-Peblar op localhost, geen paal nodig
 npm run flow        # examples/peblar-vrm-dess.json opnieuw bouwen uit flow/
 npm run deploy      # naar een GX-device kopiëren en Node-RED herstarten ($CERBO_HOST)
 ```

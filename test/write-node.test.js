@@ -247,3 +247,40 @@ test('een vers setpoint wist een klaarstaande fail-safe-herpoging', async () => 
     global.clearTimeout = echteClear
   }
 })
+
+test('max op de write-node verlaagt de installatielimiet, maar verhoogt hem nooit (issue #12)', async () => {
+  const paal = nepPaal({ ChargeCurrentLimit: 6000 })
+  const n = bouw({ dryRun: false, maxCurrentMa: 20000 }, paal)
+  await n.stuur({ currentMa: 20000 })
+  assert.deepStrictEqual(paal.patches, [{ chargeCurrentLimitMa: 16000 }])
+
+  const paal2 = nepPaal({ ChargeCurrentLimit: 6000 })
+  const n2 = bouw({ dryRun: false, maxCurrentMa: 10000 }, paal2)
+  await n2.stuur({ currentMa: 16000 })
+  assert.deepStrictEqual(paal2.patches, [{ chargeCurrentLimitMa: 10000 }])
+})
+
+test('schrijfacties lopen na elkaar, niet door elkaar (issue #13)', async () => {
+  // B komt binnen terwijl A (6 -> 16 A) nog loopt. Zonder wachtrij vergelijkt B met de
+  // oude 6 A, slaat zichzelf over, en eindigt de paal op 16 A.
+  const paal = nepPaal({ ChargeCurrentLimit: 6000 })
+  paal.client.patchEvInterface = (velden) => new Promise(klaar => setTimeout(() => {
+    paal.patches.push(velden)
+    paal.ev = Object.assign({}, paal.ev, { ChargeCurrentLimit: velden.chargeCurrentLimitMa })
+    klaar({})
+  }, 10))
+  const n = bouw({ dryRun: false, writeThresholdMa: 500 }, paal)
+
+  await Promise.all([n.stuur({ currentMa: 16000 }), n.stuur({ currentMa: 6000 })])
+  assert.strictEqual(paal.ev.ChargeCurrentLimit, 6000)
+})
+
+test('een fail-safe-hartslag schrijft niets naar de paal', async () => {
+  const paal = nepPaal()
+  const n = bouw({ dryRun: false, failSafeS: 60 }, paal)
+  await n.stuur({ failSafe: 'arm' }, 'hartslag')
+  await n.stuur({ failSafe: 'disarm' }, 'hartslag')
+  assert.strictEqual(paal.patches.length, 0)
+  assert.strictEqual(paal.gelezen, 0)
+  n.sluit()
+})

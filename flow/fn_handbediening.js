@@ -18,6 +18,7 @@ const waarde = msg.payload
 // De laatst bekende stand onthouden: een los SetCurrent-bericht zegt niets over
 // start/stop, en andersom.
 const stand = context.get('stand') || { mode: MODE_HANDMATIG, startStop: 0, setCurrent: 6 }
+const vorigeModus = stand.mode
 
 switch (pad) {
   case 'Mode': stand.mode = Number(waarde); break
@@ -30,9 +31,19 @@ context.set('stand', stand)
 // De modus die de leesnode 'VRM-modus lezen' bijhoudt is leidend: die kent hem ook
 // na een herstart, terwijl wij hem alleen horen als hij verandert. Zolang die node
 // nog niets heeft gemeld vallen we terug op wat we zelf gezien hebben.
-const uitLezing = flow.get('evMode')
-if (uitLezing === undefined || uitLezing === null) flow.set('evMode', stand.mode)
-else stand.mode = Number(uitLezing)
+//
+// Behalve bij dit bericht zelf: een moduswissel komt hier eerder binnen dan de leesnode
+// hem meldt, en dan zou de oude modus winnen. We schrijven evMode hier niet, dat doet
+// 'Modus onthouden' (die tikt het tijdsblok alleen aan bij een verschil).
+if (pad !== 'Mode') {
+  const uitLezing = flow.get('evMode')
+  if (uitLezing === undefined || uitLezing === null) flow.set('evMode', stand.mode)
+  else stand.mode = Number(uitLezing)
+} else if (stand.mode !== vorigeModus) {
+  // De laatste vraag hoort bij de vorige stuurder; anders zendt de hartslag hem nog
+  // eens (bijv. een oude 'dess'-stroom in Handmatig).
+  flow.set('laadvraag', null)
+}
 
 // Elke modus heeft zijn eigen stuurder. Alleen in Handmatig zijn wij het.
 //   Automatisch    -> Dynamic ESS, via de S2-instructies
