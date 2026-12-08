@@ -12,7 +12,6 @@ eerst, zodat die van andere laders blijven staan.
 Gebruik:
   set-vrmflags.py 1            CHARGE_NOW aan
   set-vrmflags.py 0            CHARGE_NOW uit
-  set-vrmflags.py check 100    exit 1 met melding als de lader een ander instance heeft
 """
 
 import json
@@ -48,16 +47,6 @@ def main() -> int:
     args = sys.argv[1:]
     bus = dbus.SystemBus()
     instance = ons_instance(bus)
-
-    if len(args) == 2 and args[0] == "check":
-        if instance != int(args[1]):
-            print(f"De virtuele lader heeft device-instance {instance}, de flow leest {args[1]}. "
-                  f"Zet EVCS_INSTANCE = {instance} in flow/build.py en bouw de flow opnieuw; "
-                  "anders ziet 'VRM-modus lezen' niets en voert de flow geen S2-instructies uit.",
-                  file=sys.stderr)
-            return 1
-        print(f"device-instance {instance} klopt")
-        return 0
 
     if len(args) != 1 or args[0] not in ("0", "1"):
         print(__doc__)

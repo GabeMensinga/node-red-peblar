@@ -31,7 +31,8 @@
     },
     "warn": {
       "saveFailed": "vensterkeuze niet opgeslagen: __error__",
-      "restoreFailed": "bewaarde vensterkeuze niet te lezen: __error__"
+      "restoreFailed": "bewaarde vensterkeuze niet te lezen: __error__",
+      "noVirtualCharger": "geen (of meer dan een) victron-virtual EV-lader in de flows gevonden; de VRM-modus is pas bekend als hij verandert"
     }
   },
   "peblar-write": {

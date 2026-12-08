@@ -31,7 +31,8 @@
     },
     "warn": {
       "saveFailed": "could not save the window choice: __error__",
-      "restoreFailed": "could not read the saved window choice: __error__"
+      "restoreFailed": "could not read the saved window choice: __error__",
+      "noVirtualCharger": "no single victron-virtual EV charger found in the flows, so the VRM mode is only known after it changes"
     }
   },
   "peblar-write": {

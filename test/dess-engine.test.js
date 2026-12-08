@@ -90,7 +90,13 @@ test('een vensterkeuze wordt bewaard en stuurt de paal in Gepland laden', async 
   assert.strictEqual(uit.bewaar[0].van, '23:00')
 })
 
-test('VRM-modus lezen komt aan via rol', async () => {
+test('een moduswissel uit VRM (/Mode) zet ook de modus voor de rest (issue #14)', async () => {
+  const { engine } = bouw()
+  await engine.invoer({ topic: '/Mode', payload: 2 })
+  assert.strictEqual(engine.flowOpslag.get('evMode'), 2)
+})
+
+test('VRM-modus lezen komt aan via rol (oudere flows)', async () => {
   const { engine } = bouw()
   await engine.invoer({ rol: 'vrm-modus', payload: 1 })
   assert.strictEqual(engine.flowOpslag.get('evMode'), 1)

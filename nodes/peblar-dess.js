@@ -54,6 +54,31 @@ module.exports = function (RED) {
       meld: (msg) => engine.bevestig(msg)
     })
 
+    // --- De modus van de virtuele lader ------------------------------------------
+    // /Mode leeft in victron-virtual, en die bewaart hem zelf over een herstart heen. We
+    // lezen hem daar, in plaats van via een victron-input-node die aan een vast
+    // device-instance vastzit (en niets ziet als de lader een ander nummer kreeg).
+    // shortcut: kiest de enige victron-virtual EV-lader in de flows; een veld in de node
+    // toevoegen zodra iemand er twee heeft.
+    function virtueleLader () {
+      const kandidaten = []
+      RED.nodes.eachNode(n => {
+        if (n.type === 'victron-virtual' && n.device === 'evcs') kandidaten.push(n.id)
+      })
+      return kandidaten.length === 1 ? RED.nodes.getNode(kandidaten[0]) : null
+    }
+    let ladergewaarschuwd = false
+    function modusVanLader () {
+      const lader = virtueleLader()
+      const modus = lader && lader.iface ? lader.iface.Mode : undefined
+      if (modus === undefined || modus === null) {
+        if (!ladergewaarschuwd) node.warn(RED._('peblar-dess.warn.noVirtualCharger'))
+        ladergewaarschuwd = true
+        return
+      }
+      engine.modusOnthouden({ payload: modus })
+    }
+
     // --- Klokken: wat eerder inject-nodes waren -----------------------------------
 
     const klokken = []
@@ -87,8 +112,10 @@ module.exports = function (RED) {
         }
       })
     })
+    // Eerst de modus, dan pas het venster laten beslissen: zonder modus doet dat niets.
+    na(15000, modusVanLader)
     na(20000, () => engine.tik())
-    elke(60000, () => engine.tik())
+    elke(60000, () => { modusVanLader(); engine.tik() })
     na(30000, () => engine.hartslag())
     elke(hartslagMs, () => engine.hartslag())
 
