@@ -11,11 +11,12 @@
     <li>uitgang 3 van de <code>victron-virtual</code> EV-lader (S2-verkeer met een <code>cemId</code>)</li>
     <li>uitgang 1 van <code>s2-ombc</code> (topic <code>ModeInstruction</code> / <code>ModeRequest</code>)</li>
   </ul>
-  <p>Twee bronnen hebben geen herkenbare vorm en krijgen <code>msg.rol</code> mee via een change-node:</p>
-  <ul>
-    <li><code>rol = "vrm-modus"</code>: de <code>/Mode</code> van de virtuele lader, gelezen met een <code>victron-input-evcharger</code>-node</li>
-    <li><code>rol = "venster"</code>: de venster-schakelaar (0/1/2), of <code>{ actief: false }</code></li>
-  </ul>
+  <p>De venster-schakelaar heeft geen herkenbare vorm: geef hem <code>msg.rol = "venster"</code>
+  mee via een change-node (payload 0/1/2, of <code>{ actief: false }</code>).</p>
+  <p>De VRM-modus (Handmatig / Automatisch / Gepland) leest de node bij de
+  <code>victron-virtual</code>-EV-lader zelf. Er is dus geen <code>victron-input</code>-node
+  nodig, en het device-instance van de lader maakt niet uit. Dat vraagt precies één virtuele
+  EV-lader in de flows. Oudere flows die nog <code>msg.rol = "vrm-modus"</code> sturen blijven werken.</p>
 
   <h3>Uitgangen</h3>
   <ol>

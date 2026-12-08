@@ -80,10 +80,15 @@ test('alle stuurders en terugkoppelingen komen bij peblar-dess uit', () => {
   assert.ok(voedt('virtual_evcs', 2), 'S2-verkeer (cemId) komt niet aan')
   assert.ok(voedt('s2_ombc', 0), 'S2-instructies komen niet aan')
   assert.ok(voedt('chg_venster', 0), 'het tijdsblok komt niet aan')
-  assert.ok(voedt('chg_modus', 0), 'de VRM-modus komt niet aan')
   const dess = perId.get('peblar_dess')
   assert.deepStrictEqual(dess.wires[0], ['virtual_evcs'])
   assert.deepStrictEqual(dess.wires[1], ['s2_ombc'])
+})
+
+test('geen node die aan een vast device-instance hangt (issue #14)', () => {
+  // De modus komt van de virtuele lader zelf; een victron-input-node zou instance 100
+  // aannemen en niets zien als de lader een ander nummer kreeg.
+  assert.deepStrictEqual(flow.filter(n => /^victron-input/.test(n.type)).map(n => n.id), [])
 })
 
 test('de Victron-nodes houden hun vaste id', () => {

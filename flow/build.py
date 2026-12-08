@@ -24,7 +24,6 @@ PEBLAR_HOST = os.environ.get("PEBLAR_HOST", "192.168.1.50")
 # pakket en de S2-systeembeschrijving in deze flow niet uit elkaar kunnen lopen.
 C = json.loads((HERE.parent / "lib" / "dess" / "constanten.json").read_text())
 MAX_STROOM_MA = C["MAX_A"] * 1000   # 11 kW Peblar: 16 A per fase
-EVCS_INSTANCE = 100            # device-instance van de virtuele lader (zie VRM-modus lezen)
 MIN_STROOM_A = C["MIN_A"]      # ondergrens van de laadstandaard
 FASES = C["FASES"]
 FASESPANNING_V = C["FASESPANNING_V"]
@@ -43,12 +42,9 @@ DRY_RUN = os.environ.get("PEBLAR_DRYRUN", "1") != "0"
 # waarschuwing komt. Je ziet het ook in de systeeminstellingen van de paal zelf.
 EENFASIG = os.environ.get("PEBLAR_EENFASIG", "1") != "0"
 
-# Welke D-Bus-dienst we gebruiken. Die verschilt per installatie; staat er iets anders
-# bij jou, kies de dienst dan in de node zelf (dat vult hetzelfde veld in). Zoek hem op
-# met `dbus -y` op de GX; het nummer erachter is zijn /DeviceInstance.
+# Informatief, meegestuurd naar de energiemanager in de s2-rm-config.
 PEBLAR_MODEL = "Peblar Business"
 PEBLAR_FIRMWARE = "1.8.0"
-EVCS_SERVICE = f"com.victronenergy.evcharger/{EVCS_INSTANCE}"
 
 MODE_STANDBY = C["MODE_STANDBY"]
 MODE_LADEN = C["MODE_LADEN"]
@@ -278,16 +274,6 @@ nodes += [
      "wires": [["virtual_evcs"], ["s2_ombc"], ["dbg_verslag"]]},
     debug_node("dbg_verslag", "verslag", 900, 560, G2, status="payload.reden"),
 
-    # Leest de modus van onze eigen virtuele lader. Geen herkenbare vorm, dus een rol.
-    {"id": "in_modus", "type": "victron-input-evcharger", "z": TAB, "g": G2,
-     "name": "VRM-modus lezen", "outputs": 1, "client": "victron-client-id",
-     "service": EVCS_SERVICE, "path": "/Mode", "serviceObj": None, "pathObj": None,
-     "initial": None, "onlyChanges": False, "roundValues": "no", "rateLimit": 0,
-     "x": 170, "y": 500, "wires": [["chg_modus"]]},
-    {"id": "chg_modus", "type": "change", "z": TAB, "g": G2, "name": "rol: vrm-modus",
-     "rules": [{"t": "set", "p": "rol", "pt": "msg", "to": "vrm-modus", "tot": "str"}],
-     "x": 400, "y": 500, "wires": [["peblar_dess"]]},
-
     # Gepland laden: de schakelaar verschijnt in VRM en op de Remote Console.
     {"id": "sw_venster", "type": "victron-virtual-switch", "z": TAB, "g": G2,
      "name": "EV Laden venster", "outputs": 2,
@@ -348,19 +334,6 @@ nodes += [
      "winHide": False, "oldrc": False, "x": 500, "y": 920,
      "wires": [["dbg_laadnu"], [], []]},
     debug_node("dbg_laadnu", "laad nu", 900, 920, G4, status="payload"),
-    # victron-virtual vraagt instance EVCS_INSTANCE aan, maar krijgt een ander nummer als
-    # dat bezet is. Dan ziet 'VRM-modus lezen' niets; deze controle meldt dat bij het starten.
-    {"id": "inj_instance", "type": "inject", "z": TAB, "g": G4, "name": "bij start: instance controleren",
-     "props": [{"p": "payload"}], "repeat": "", "crontab": "", "once": True, "onceDelay": "20",
-     "topic": "", "payload": f"check {EVCS_INSTANCE}", "payloadType": "str",
-     "x": 200, "y": 990, "wires": [["exec_instance"]]},
-    {"id": "exec_instance", "type": "exec", "z": TAB, "g": G4,
-     "name": "instance controleren",
-     "command": "python3 /data/node-red-peblar/bin/set-vrmflags.py",
-     "addpay": "payload", "append": "", "useSpawn": "false", "timer": "10",
-     "winHide": False, "oldrc": False, "x": 500, "y": 990,
-     "wires": [[], ["dbg_instance"], []]},
-    debug_node("dbg_instance", "instance klopt niet", 900, 990, G4, status="payload"),
 ]
 
 # --- groepen en toelichting -----------------------------------------------------------

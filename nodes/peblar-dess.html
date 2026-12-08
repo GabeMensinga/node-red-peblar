@@ -92,11 +92,12 @@
     <li>output 3 of the <code>victron-virtual</code> EV charger (S2 traffic carrying a <code>cemId</code>)</li>
     <li>output 1 of <code>s2-ombc</code> (topic <code>ModeInstruction</code> / <code>ModeRequest</code>)</li>
   </ul>
-  <p>Two sources have no recognisable shape and need <code>msg.rol</code> set by a change node:</p>
-  <ul>
-    <li><code>rol = "vrm-modus"</code>: the <code>/Mode</code> of the virtual charger, read with a <code>victron-input-evcharger</code> node</li>
-    <li><code>rol = "venster"</code>: the time-window switch (0/1/2), or <code>{ actief: false }</code></li>
-  </ul>
+  <p>The time-window switch has no recognisable shape: set <code>msg.rol = "venster"</code>
+  with a change node (payload 0/1/2, or <code>{ actief: false }</code>).</p>
+  <p>The VRM mode (Manual / Auto / Scheduled) is read from the <code>victron-virtual</code> EV
+  charger itself, so no <code>victron-input</code> node is needed and the charger's device
+  instance doesn't matter. This needs exactly one virtual EV charger in the flows. Older flows
+  that still send <code>msg.rol = "vrm-modus"</code> keep working.</p>
 
   <h3>Outputs</h3>
   <ol>

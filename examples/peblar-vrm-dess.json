@@ -214,53 +214,6 @@
     "statusType": "auto"
   },
   {
-    "id": "in_modus",
-    "type": "victron-input-evcharger",
-    "z": "peblar_vrm_tab",
-    "g": "grp_aansturing",
-    "name": "VRM-modus lezen",
-    "outputs": 1,
-    "client": "victron-client-id",
-    "service": "com.victronenergy.evcharger/100",
-    "path": "/Mode",
-    "serviceObj": null,
-    "pathObj": null,
-    "initial": null,
-    "onlyChanges": false,
-    "roundValues": "no",
-    "rateLimit": 0,
-    "x": 170,
-    "y": 500,
-    "wires": [
-      [
-        "chg_modus"
-      ]
-    ]
-  },
-  {
-    "id": "chg_modus",
-    "type": "change",
-    "z": "peblar_vrm_tab",
-    "g": "grp_aansturing",
-    "name": "rol: vrm-modus",
-    "rules": [
-      {
-        "t": "set",
-        "p": "rol",
-        "pt": "msg",
-        "to": "vrm-modus",
-        "tot": "str"
-      }
-    ],
-    "x": 400,
-    "y": 500,
-    "wires": [
-      [
-        "peblar_dess"
-      ]
-    ]
-  },
-  {
     "id": "sw_venster",
     "type": "victron-virtual-switch",
     "z": "peblar_vrm_tab",
@@ -615,73 +568,6 @@
     "statusType": "auto"
   },
   {
-    "id": "inj_instance",
-    "type": "inject",
-    "z": "peblar_vrm_tab",
-    "g": "grp_laadnu",
-    "name": "bij start: instance controleren",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": true,
-    "onceDelay": "20",
-    "topic": "",
-    "payload": "check 100",
-    "payloadType": "str",
-    "x": 200,
-    "y": 990,
-    "wires": [
-      [
-        "exec_instance"
-      ]
-    ]
-  },
-  {
-    "id": "exec_instance",
-    "type": "exec",
-    "z": "peblar_vrm_tab",
-    "g": "grp_laadnu",
-    "name": "instance controleren",
-    "command": "python3 /data/node-red-peblar/bin/set-vrmflags.py",
-    "addpay": "payload",
-    "append": "",
-    "useSpawn": "false",
-    "timer": "10",
-    "winHide": false,
-    "oldrc": false,
-    "x": 500,
-    "y": 990,
-    "wires": [
-      [],
-      [
-        "dbg_instance"
-      ],
-      []
-    ]
-  },
-  {
-    "id": "dbg_instance",
-    "type": "debug",
-    "z": "peblar_vrm_tab",
-    "g": "grp_laadnu",
-    "name": "instance klopt niet",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "payload",
-    "targetType": "msg",
-    "x": 900,
-    "y": 990,
-    "wires": [],
-    "statusVal": "payload",
-    "statusType": "auto"
-  },
-  {
     "id": "cmt_virtueel",
     "type": "comment",
     "z": "peblar_vrm_tab",
@@ -747,8 +633,6 @@
     "nodes": [
       "peblar_dess",
       "dbg_verslag",
-      "in_modus",
-      "chg_modus",
       "sw_venster",
       "chg_venster",
       "inj_v0",
@@ -780,9 +664,6 @@
       "inj_laadnu_uit",
       "exec_vrmflags",
       "dbg_laadnu",
-      "inj_instance",
-      "exec_instance",
-      "dbg_instance",
       "cmt_laadnu"
     ],
     "x": 54,
