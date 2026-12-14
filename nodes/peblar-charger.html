@@ -1,9 +1,10 @@
 <script type="text/javascript">
   (function () {
-    // `def._` zet Node-RED klaar zodra registerType geweest is, en die weet van welke
-    // node de vertalingen zijn. Vandaar de closure: `this._` is binnen een handler
-    // niet per se de node meer.
-    const def = {
+    // De Flow Library leest alleen een letterlijk object in registerType, geen variabele.
+    // De vertaalfunctie `_` zet Node-RED zelf op dat object; hier halen we hem bij gebruik
+    // op (ook binnen handlers, waar `this` niet de node is).
+    const t = (key, opts) => RED.nodes.getType('peblar-charger')._(key, opts)
+    RED.nodes.registerType('peblar-charger', {
       category: 'config',
       defaults: {
         name: { value: '' },
@@ -27,23 +28,22 @@
 
         $('#peblar-test').on('click', function () {
           const result = $('#peblar-test-result')
-          result.text(def._('peblar-charger.test.busy'))
+          result.text(t('peblar-charger.test.busy'))
           $.getJSON('peblar-charger/' + node.id + '/health', function (data) {
             if (data.ok) {
-              result.css('color', '#4a9').text(def._('peblar-charger.test.ok', {
+              result.css('color', '#4a9').text(t('peblar-charger.test.ok', {
                 api: data.health.ApiVersion || '?',
                 mode: data.health.AccessMode
               }))
             } else {
-              result.css('color', '#a44').text(def._('peblar-charger.test.failed', { error: data.error }))
+              result.css('color', '#a44').text(t('peblar-charger.test.failed', { error: data.error }))
             }
           }).fail(function () {
-            result.css('color', '#a44').text(def._('peblar-charger.test.unreachable'))
+            result.css('color', '#a44').text(t('peblar-charger.test.unreachable'))
           })
         })
       }
-    }
-    RED.nodes.registerType('peblar-charger', def)
+    })
   })()
 </script>
 

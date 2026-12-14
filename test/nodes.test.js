@@ -57,3 +57,16 @@ test('de locales-map staat naast de node-bestanden', () => {
     assert.ok(fs.existsSync(path.join(LOCALES_DIR, 'en-US', naam + '.json')))
   }
 })
+
+test('registerType in het .html krijgt een letterlijk object (Flow Library, node-red-dev validate)', () => {
+  // De scanner van de Flow Library parseert het .html statisch en leest alleen
+  // `registerType('naam', { ... })`. Met `registerType('naam', def)` vindt hij geen node
+  // en wijst hij het pakket af ("already rejected this version"): zo gebeurde dat bij
+  // 0.2.1 t/m 0.4.0.
+  for (const naam of NODE_NAMES) {
+    const html = fs.readFileSync(path.join(NODES_DIR, naam + '.html'), 'utf8')
+    const script = html.split('</script>')[0]
+    assert.ok(new RegExp(`RED\\.nodes\\.registerType\\('${naam}',\\s*\\{`).test(script),
+      naam + '.html: registerType moet een letterlijk object krijgen, geen variabele')
+  }
+})

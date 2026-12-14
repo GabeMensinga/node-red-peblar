@@ -70,7 +70,7 @@ test('elke sleutel uit de node-code staat in de catalogus', () => {
 test('elke sleutel uit het bewerkscherm staat in de catalogus', () => {
   for (const node of NODE_NAMES) {
     const html = fs.readFileSync(path.join(NODES_DIR, node + '.html'), 'utf8')
-    const uitScript = [...html.matchAll(/def\._\('([^']+)'/g)].map(m => m[1])
+    const uitScript = [...html.matchAll(/[^\w.]t\('([^']+)'/g)].map(m => m[1])
     const uitTemplate = [...html.matchAll(/data-i18n="([^"]+)"/g)]
       .flatMap(m => m[1].split(';'))
       // `[placeholder]sleutel` zet de vertaling op een attribuut in plaats van op de tekst.

@@ -1,6 +1,10 @@
 <script type="text/javascript">
   (function () {
-    const def = {
+    // De Flow Library leest alleen een letterlijk object in registerType, geen variabele.
+    // De vertaalfunctie `_` zet Node-RED zelf op dat object; hier halen we hem bij gebruik
+    // op (ook binnen handlers, waar `this` niet de node is).
+    const t = (key, opts) => RED.nodes.getType('peblar-read')._(key, opts)
+    RED.nodes.registerType('peblar-read', {
       category: 'Peblar',
       color: '#8ec5e8',
       defaults: {
@@ -17,10 +21,9 @@
         return this.name || 'peblar ' + (this.resource || 'state')
       },
       paletteLabel: function () {
-        return def._('peblar-read.palette')
+        return t('peblar-read.palette')
       }
-    }
-    RED.nodes.registerType('peblar-read', def)
+    })
   })()
 </script>
 
