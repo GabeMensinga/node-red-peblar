@@ -160,9 +160,10 @@ ververst je flows, niet deze nodes, dus na een update is een herstart nodig.
 In deze repo staat ook `peblar-vrm-dess`, een flow die de paal via S2 als aanstuurbare
 laadpaal in Victron VRM en Dynamic ESS zet. Alle logica zit in de node `peblar dess`,
 dus een update van dit pakket via de palette manager werkt ook de aansturing bij; de
-flow verbindt alleen de Victron- en S2-nodes ermee. De flow zelf zit niet in het
-npm-pakket, want hij heeft ook `node-red-contrib-s2` en `node-red-contrib-victron`
-nodig: zie [docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
+flow verbindt alleen de Victron- en S2-nodes ermee. De flow zit in het pakket
+(**Import → Examples → node-red-contrib-peblar**), maar heeft ook `node-red-contrib-s2` en
+`node-red-contrib-victron` nodig; hij wordt gebouwd uit [`flow/`](flow/), met uitleg in
+[docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
 
 **Upgraden van 0.3 naar 0.4:** `node-red-contrib-victron` 1.7.32 (Venus OS 3.90 beta 18)
 heeft de virtuele EV-lader teruggebracht tot twee uitgangen: S2-berichten komen nu op
