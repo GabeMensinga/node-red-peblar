@@ -46,7 +46,7 @@
     "g": "grp_virtueel",
     "name": "Peblar EV-lader",
     "device": "evcs",
-    "outputs": 3,
+    "outputs": 2,
     "default_values": true,
     "enable_s2support": true,
     "s2_measurement_type": "3_PHASE_SYMMETRIC",
@@ -61,33 +61,11 @@
     "wires": [
       [],
       [
-        "peblar_dess",
-        "dbg_ev_control"
-      ],
-      [
         "s2_rm",
         "dbg_s2_comm",
         "peblar_dess"
       ]
     ]
-  },
-  {
-    "id": "dbg_ev_control",
-    "type": "debug",
-    "z": "peblar_vrm_tab",
-    "g": "grp_virtueel",
-    "name": "EV: control",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "payload",
-    "targetType": "msg",
-    "x": 700,
-    "y": 120,
-    "wires": [],
-    "statusVal": "payload",
-    "statusType": "auto"
   },
   {
     "id": "dbg_s2_comm",
@@ -610,7 +588,6 @@
     },
     "nodes": [
       "virtual_evcs",
-      "dbg_ev_control",
       "dbg_s2_comm",
       "s2_rm",
       "s2_ombc",

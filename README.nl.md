@@ -164,6 +164,14 @@ flow verbindt alleen de Victron- en S2-nodes ermee. De flow zelf zit niet in het
 npm-pakket, want hij heeft ook `node-red-contrib-s2` en `node-red-contrib-victron`
 nodig: zie [docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
 
+**Upgraden van 0.3 naar 0.4:** `node-red-contrib-victron` 1.7.32 (Venus OS 3.90 beta 18)
+heeft de virtuele EV-lader teruggebracht tot twee uitgangen: S2-berichten komen nu op
+uitgang **2**, en de aparte uitgang voor laadbediening bestaat niet meer. Importeer de
+nieuwe flow uit `examples/peblar-vrm-dess.json` (of hang de S2-draden met de hand van
+uitgang 3 naar 2). De node leest StartStop en SetCurrent nu zelf van de lader. Zonder de
+aangepaste flow rondt Dynamic ESS de S2-handshake nooit af en wordt de paal niet
+tegengehouden.
+
 ## Taal
 
 De labels in de editor, de hulptekst en de statussen van de nodes zijn er in het Engels

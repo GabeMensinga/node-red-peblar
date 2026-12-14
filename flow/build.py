@@ -239,17 +239,19 @@ VENSTERS = ["23:00-07:00", "00:00-06:00", "22:00-06:00"]
 
 nodes += [
     {"id": "virtual_evcs", "type": "victron-virtual", "z": TAB, "g": G1,
-     "name": "Peblar EV-lader", "device": "evcs", "outputs": 3,
+     "name": "Peblar EV-lader", "device": "evcs", "outputs": 2,
      "default_values": True, "enable_s2support": True,
      "s2_measurement_type": "3_PHASE_SYMMETRIC",
      "evcs_position": 0, "evcs_nrofphases": FASES, "evcs_phasesetting": 1,
      "evcs_auto_energy": False, "evcs_charging_control": True, "evcs_auto_session": True,
-     # Uitgang 1 = doorgeefluik van de invoer (ongebruikt), 2 = laadbediening vanuit VRM,
-     # 3 = S2. Die volgorde ligt vast in evcs.js: met laadbediening aan komt S2 op index 2,
-     # en de node MOET drie uitgangen hebben, anders wordt S2 stilletjes niet ingeschakeld.
+     # Uitgang 1 = doorgeefluik van de invoer (ongebruikt), 2 = S2 (Connect, KeepAlive,
+     # Message, PowerMeasurement). Dat is de indeling vanaf node-red-contrib-victron 1.7.32
+     # (Venus OS 3.90 beta 18). De dev-branch daarvoor had een derde uitgang met de
+     # laadbediening en S2 op nummer 3; die bestaat niet meer. StartStop en SetCurrent
+     # leest de peblar-dess-node daarom zelf van de lader. De node MOET wel meer dan een
+     # uitgang hebben, anders wordt S2 stilletjes niet ingeschakeld.
      "x": 380, "y": 160,
-     "wires": [[], ["peblar_dess", "dbg_ev_control"], ["s2_rm", "dbg_s2_comm", "peblar_dess"]]},
-    debug_node("dbg_ev_control", "EV: control", 700, 120, G1, status="payload"),
+     "wires": [[], ["s2_rm", "dbg_s2_comm", "peblar_dess"]]},
     debug_node("dbg_s2_comm", "S2: communication", 700, 200, G1, status="payload.command", aan=False),
     {"id": "s2_rm", "type": "s2-rm", "z": TAB, "g": G1, "name": "S2: Peblar EV-lader",
      "rmConfig": "cfg_rm", "cem": "", "x": 380, "y": 280,

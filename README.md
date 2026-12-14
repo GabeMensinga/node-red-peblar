@@ -169,6 +169,13 @@ shipped in the npm package, because it needs `node-red-contrib-s2` and
 [`flow/`](flow/) in the repository, with notes (in Dutch) in
 [docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
 
+**Upgrading from 0.3 to 0.4:** `node-red-contrib-victron` 1.7.32 (Venus OS 3.90 beta 18)
+changed the virtual EV charger to two outputs: S2 messages now leave on output **2**, and
+the separate charging-control output is gone. Import the new flow from
+`examples/peblar-vrm-dess.json` (or move the S2 wires from output 3 to output 2 by hand).
+The node now reads StartStop and SetCurrent from the charger itself. Without the rewired
+flow, Dynamic ESS never completes its S2 handshake and the charger is not held back.
+
 ## Language
 
 The editor labels, the help text and the node statuses are available in English and

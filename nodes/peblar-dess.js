@@ -79,6 +79,30 @@ module.exports = function (RED) {
       engine.modusOnthouden({ payload: modus })
     }
 
+    // --- Handbediening vanuit VRM -------------------------------------------------
+    // Vanaf node-red-contrib-victron 1.7.32 geeft de virtuele lader geen bedieningsberichten
+    // meer door: wat VRM of de Remote Console in StartStop en SetCurrent zet, lees je zelf
+    // uit. Alleen een wijziging telt; de eerste waarde is het beginpunt, zodat een
+    // herstart van Node-RED de paal niet opeens iets laat doen.
+    // shortcut: pollen elke 2 s i.p.v. een event, omdat victron-virtual er geen geeft;
+    // een eigen terugschrijving van de meting komt hier ook langs, de schrijfdrempel maakt
+    // daar een no-op van.
+    const bediening = {}
+    function bedieningVanLader () {
+      const lader = virtueleLader()
+      if (!lader || !lader.iface) return
+      for (const pad of ['StartStop', 'SetCurrent']) {
+        const waarde = lader.iface[pad]
+        if (waarde === undefined || waarde === null || waarde === bediening[pad]) continue
+        const eerste = bediening[pad] === undefined
+        bediening[pad] = waarde
+        if (!eerste) {
+          engine.invoer({ topic: '/' + pad, payload: waarde })
+            .catch(err => node.error(err.message))
+        }
+      }
+    }
+
     // --- Klokken: wat eerder inject-nodes waren -----------------------------------
 
     const klokken = []
@@ -116,6 +140,8 @@ module.exports = function (RED) {
     na(15000, modusVanLader)
     na(20000, () => engine.tik())
     elke(60000, () => { modusVanLader(); engine.tik() })
+    na(16000, bedieningVanLader)
+    elke(2000, bedieningVanLader)
     na(30000, () => engine.hartslag())
     elke(hartslagMs, () => engine.hartslag())
 

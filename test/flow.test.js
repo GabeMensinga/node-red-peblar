@@ -76,8 +76,8 @@ test('in de flow schrijft alleen peblar-dess naar de paal', () => {
 
 test('alle stuurders en terugkoppelingen komen bij peblar-dess uit', () => {
   const voedt = (id, uitgang) => perId.get(id).wires[uitgang].includes('peblar_dess')
-  assert.ok(voedt('virtual_evcs', 1), 'handbediening uit VRM komt niet aan')
-  assert.ok(voedt('virtual_evcs', 2), 'S2-verkeer (cemId) komt niet aan')
+  // Handbediening uit VRM leest peblar-dess zelf van de lader (geen uitgang meer sinds 1.7.32).
+  assert.ok(voedt('virtual_evcs', 1), 'S2-verkeer (cemId) komt niet aan')
   assert.ok(voedt('s2_ombc', 0), 'S2-instructies komen niet aan')
   assert.ok(voedt('chg_venster', 0), 'het tijdsblok komt niet aan')
   const dess = perId.get('peblar_dess')
@@ -220,5 +220,15 @@ test('elke modus is vanaf elke andere bereikbaar', () => {
       assert.ok(paren.has(van + '->' + naar),
         `geen overgang van ${van} naar ${naar}; Dynamic ESS zoekt alleen in wat vanaf de actieve modus bereikbaar is`)
     }
+  }
+})
+
+test('de virtuele lader stuurt S2 via uitgang 2 naar de s2-rm-node (node-red-contrib-victron >= 1.7.32)', () => {
+  const lader = perId.get('virtual_evcs')
+  assert.strictEqual(lader.outputs, 2, 'meer uitgangen dan de node heeft: de draden raken de weg kwijt')
+  assert.strictEqual(lader.wires.length, 2)
+  assert.deepStrictEqual(lader.wires[0], [], 'uitgang 1 is alleen het doorgeefluik')
+  for (const doel of ['s2_rm', 'dbg_s2_comm', 'peblar_dess']) {
+    assert.ok(lader.wires[1].includes(doel), `uitgang 2 (S2) mist een draad naar ${doel}`)
   }
 })
