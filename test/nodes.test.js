@@ -70,3 +70,20 @@ test('registerType in het .html krijgt een letterlijk object (Flow Library, node
       naam + '.html: registerType moet een letterlijk object krijgen, geen variabele')
   }
 })
+
+test('elke node (behalve config-nodes) komt voor in een voorbeeld dat in het pakket zit', () => {
+  // node-red-dev / de Flow Library controleren dit op het gepubliceerde pakket, niet op de repo:
+  // een voorbeeld dat niet in `files` staat telt niet mee ("Nodes have examples").
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'))
+  const voorbeelden = pkg.files.filter(f => /^examples\/.+\.json$/.test(f))
+  assert.ok(voorbeelden.length > 0, 'geen voorbeelden in package.json "files"')
+  const gebruikt = new Set()
+  for (const f of voorbeelden) {
+    for (const n of JSON.parse(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'))) gebruikt.add(n.type)
+  }
+  for (const naam of NODE_NAMES) {
+    const html = fs.readFileSync(path.join(NODES_DIR, naam + '.html'), 'utf8')
+    if (/category:\s*'config'/.test(html)) continue
+    assert.ok(gebruikt.has(naam), `${naam} komt in geen enkel meegeleverd voorbeeld voor`)
+  }
+})

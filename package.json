@@ -1,6 +1,6 @@
 {
   "name": "node-red-contrib-peblar",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Node-RED nodes for the local REST API of a Peblar EV charger: read its state, set the charge current, with the safety limits from the Peblar spec in between.",
   "keywords": [
     "node-red",
@@ -49,6 +49,7 @@
     "lib/",
     "nodes/",
     "examples/peblar-basic.json",
+    "examples/peblar-vrm-dess.json",
     "README.md",
     "README.nl.md",
     "LICENSE"

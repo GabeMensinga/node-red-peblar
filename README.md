@@ -163,10 +163,9 @@ not these nodes, so a restart is needed after an upgrade.
 This repository also holds `peblar-vrm-dess`, a flow that registers the charger as a
 controllable EV charger in Victron VRM and Dynamic ESS over S2. All its logic lives in the
 `peblar dess` node, so updating this package through the palette manager updates the
-control too; the flow itself only wires the Victron and S2 nodes to it. The flow is not
-shipped in the npm package, because it needs `node-red-contrib-s2` and
-`node-red-contrib-victron` as well: see [`examples/peblar-vrm-dess.json`](examples/peblar-vrm-dess.json) and
-[`flow/`](flow/) in the repository, with notes (in Dutch) in
+control too; the flow itself only wires the Victron and S2 nodes to it. The flow ships in
+the package (**Import → Examples → node-red-contrib-peblar**) but it needs `node-red-contrib-s2` and
+`node-red-contrib-victron` as well; it is built from [`flow/`](flow/), with notes (in Dutch) in
 [docs/vrm-dess-flow.nl.md](docs/vrm-dess-flow.nl.md).
 
 **Upgrading from 0.3 to 0.4:** `node-red-contrib-victron` 1.7.32 (Venus OS 3.90 beta 18)
